@@ -53,6 +53,20 @@ cargo check --manifest-path src-tauri\Cargo.toml
 
 Do not run plain `cargo check` from the root folder, because `Cargo.toml` is inside `src-tauri/`.
 
+## Omni Hub (service)
+
+Omni Hub is a separate HTTP registry for discovering Omni plugins and their versions.
+It complements the desktop application; it does not replace or change the local plugin manager.
+The service uses FastAPI, SQLAlchemy 2.0, Alembic, and PostgreSQL.
+For local development, Python 3.11+ and a virtual environment are recommended.
+From the repository root, install the service and its development tools:
+`python -m pip install -e "hub[dev]"`
+Initialize the local SQLite database from the repository root with
+`alembic -c hub/alembic.ini upgrade head`.
+Start the API from the repository root with `uvicorn app.main:app --app-dir hub --reload`.
+Alternatively, run `cd hub && docker compose up --build` for the API and PostgreSQL.
+Interactive API documentation is available at [http://localhost:8000/docs](http://localhost:8000/docs).
+
 ## Build
 
 ```powershell
