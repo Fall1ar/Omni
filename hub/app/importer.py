@@ -90,12 +90,12 @@ def import_plugins(db: Session, plugins_dir: Path) -> int:
                     manifest_raw=manifest,
                 )
                 db.add(version)
+                imported_versions += 1
             else:
                 version.entrypoint = manifest["entrypoint"]
                 version.python = manifest.get("python", "")
                 version.ui_schema = manifest.get("ui_schema")
                 version.manifest_raw = manifest
-            imported_versions += 1
 
         db.commit()
     except Exception:
@@ -113,7 +113,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     with SessionLocal() as db:
         count = import_plugins(db, args.plugins_dir)
-    logger.info("Импортировано версий плагинов: %s", count)
+    logger.info("Импортировано новых версий плагинов: %s", count)
 
 
 if __name__ == "__main__":
