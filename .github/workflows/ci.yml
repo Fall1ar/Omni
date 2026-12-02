@@ -48,4 +48,11 @@ jobs:
         run: python -m app.importer --plugins-dir plugins
       - name: Build Docker image
         run: docker build -t omni-hub ./hub
+      - name: Smoke test Docker Compose
+        working-directory: hub
+        run: |
+          set -eu
+          trap 'docker compose down -v' EXIT
+          docker compose up -d --build --wait
+          curl -fsS http://localhost:8000/health
 

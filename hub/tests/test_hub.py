@@ -122,8 +122,8 @@ def test_import_manifest_creates_plugin_and_version(
 
 def test_import_manifest_twice_is_idempotent(db_session: Session, tmp_path: Path) -> None:
     _write_manifest(tmp_path / "sample_plugin")
-    import_plugins(db_session, tmp_path)
-    import_plugins(db_session, tmp_path)
+    assert import_plugins(db_session, tmp_path) == 1
+    assert import_plugins(db_session, tmp_path) == 0
     assert len(list(db_session.scalars(select(PluginVersion)))) == 1
 
 
@@ -167,6 +167,10 @@ def test_manifest_raw_is_kept(db_session: Session, tmp_path: Path) -> None:
 
 def test_invalid_limit_returns_422(client_with_db: TestClient) -> None:
     assert client_with_db.get("/api/plugins", params={"limit": 0}).status_code == 422
+
+
+def test_limit_above_maximum_returns_422(client_with_db: TestClient) -> None:
+    assert client_with_db.get("/api/plugins", params={"limit": 201}).status_code == 422
 
 
 def test_openapi_schema_available(client_with_db: TestClient) -> None:

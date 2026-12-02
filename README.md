@@ -1,3 +1,5 @@
+[![CI](https://github.com/Fall1ar/Omni/actions/workflows/ci.yml/badge.svg)](https://github.com/Fall1ar/Omni/actions/workflows/ci.yml)
+
 # Omni
 
 Omni is a local desktop plugin manager built with Tauri v2, Rust, vanilla HTML/CSS/JS, and Python worker plugins.
@@ -53,20 +55,6 @@ cargo check --manifest-path src-tauri\Cargo.toml
 
 Do not run plain `cargo check` from the root folder, because `Cargo.toml` is inside `src-tauri/`.
 
-## Omni Hub (service)
-
-Omni Hub is a separate HTTP registry for discovering Omni plugins and their versions.
-It complements the desktop application; it does not replace or change the local plugin manager.
-The service uses FastAPI, SQLAlchemy 2.0, Alembic, and PostgreSQL.
-For local development, Python 3.11+ and a virtual environment are recommended.
-From the repository root, install the service and its development tools:
-`python -m pip install -e "hub[dev]"`
-Initialize the local SQLite database from the repository root with
-`alembic -c hub/alembic.ini upgrade head`.
-Start the API from the repository root with `uvicorn app.main:app --app-dir hub --reload`.
-Alternatively, run `cd hub && docker compose up --build` for the API and PostgreSQL.
-Interactive API documentation is available at [http://localhost:8000/docs](http://localhost:8000/docs).
-
 ## Build
 
 ```powershell
@@ -83,6 +71,30 @@ Omni/
   plugins/                Local plugins
   shared/omni_sdk/        Python SDK for plugins
 ```
+
+## Omni Hub (service)
+
+Omni Hub is a separate, read-only HTTP registry for discovering Omni plugins and their versions.
+It complements the desktop application and does not change its local plugin manager.
+The service uses FastAPI, SQLAlchemy 2.0, Alembic, and PostgreSQL; local development can use SQLite.
+Install dependencies with `python -m pip install -e "hub[dev]"`, then initialize the database with
+`alembic -c hub/alembic.ini upgrade head` and start it using
+`uvicorn app.main:app --app-dir hub --reload`.
+Import the five repository plugins with `python -m app.importer --plugins-dir plugins`.
+Alternatively, run `cd hub && docker compose up --build` to start the API and PostgreSQL.
+Interactive API documentation is available at `/docs` and `/redoc`.
+
+### API
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health` | Liveness check |
+| GET | `/api/plugins` | List/search plugins; filter by `type`, paginate with `limit` and `offset` |
+| GET | `/api/plugins/{name}` | Plugin details and versions |
+| GET | `/api/plugins/{name}/versions` | Plugin versions |
+| GET | `/api/collections` | Collections |
+
+Plugin records are populated by the importer; write endpoints are not part of this phase.
 
 ## Plugin Layout
 
