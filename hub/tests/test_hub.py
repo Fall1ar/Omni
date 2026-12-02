@@ -1,0 +1,194 @@
+"""Интеграционные тесты HTTP API и импортёра."""
+
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.importer import import_plugins, parse_manifest
+from app.models import Plugin, PluginVersion
+
+
+def _write_manifest(directory: Path, **overrides: object) -> Path:
+    manifest = {
+        "name": "sample_plugin",
+        "display_name": "Sample Plugin",
+        "version": "1.0.0",
+        "description": "Plugin for registry tests",
+        "type": "service",
+        "entrypoint": "main.py",
+        "python": ">=3.11",
+        "permissions": ["fs:read"],
+        "auto_start": False,
+        "idle_timeout_sec": 300,
+    }
+    manifest.update(overrides)
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / "manifest.json"
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    return path
+
+
+def _create_plugin(db_session: Session, name: str, plugin_type: str = "service") -> None:
+    db_session.add(
+        Plugin(
+            name=name,
+            display_name=name.title(),
+            description=f"Description for {name}",
+            plugin_type=plugin_type,
+            permissions=[],
+            auto_start=False,
+            idle_timeout_sec=300,
+        )
+    )
+    db_session.commit()
+
+
+def test_health_ok(client_with_db: TestClient) -> None:
+    response = client_with_db.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
+def test_list_plugins_empty(client_with_db: TestClient) -> None:
+    assert client_with_db.get("/api/plugins").json() == []
+
+
+def test_create_and_get_plugin(client_with_db: TestClient, db_session: Session) -> None:
+    _create_plugin(db_session, "sample_plugin")
+    response = client_with_db.get("/api/plugins/sample_plugin")
+    assert response.status_code == 200
+    assert response.json()["name"] == "sample_plugin"
+    assert response.json()["versions"] == []
+
+
+def test_get_plugin_not_found(client_with_db: TestClient) -> None:
+    response = client_with_db.get("/api/plugins/unknown")
+    assert response.status_code == 404
+    assert "detail" in response.json()
+
+
+def test_filter_by_type(client_with_db: TestClient, db_session: Session) -> None:
+    _create_plugin(db_session, "daemon_one", "daemon")
+    _create_plugin(db_session, "app_one", "app")
+    response = client_with_db.get("/api/plugins", params={"type": "daemon"})
+    assert [plugin["name"] for plugin in response.json()] == ["daemon_one"]
+
+
+def test_search_by_name(client_with_db: TestClient, db_session: Session) -> None:
+    _create_plugin(db_session, "manga_viewer")
+    _create_plugin(db_session, "hello_world")
+    response = client_with_db.get("/api/plugins", params={"q": "MANGA"})
+    assert [plugin["name"] for plugin in response.json()] == ["manga_viewer"]
+
+
+def test_search_by_description(client_with_db: TestClient, db_session: Session) -> None:
+    db_session.add(
+        Plugin(
+            name="described",
+            display_name="Described",
+            description="Downloads public media",
+            plugin_type="service",
+            permissions=[],
+            auto_start=False,
+            idle_timeout_sec=300,
+        )
+    )
+    db_session.commit()
+    response = client_with_db.get("/api/plugins", params={"q": "PUBLIC MEDIA"})
+    assert [plugin["name"] for plugin in response.json()] == ["described"]
+
+
+def test_limit_and_offset(client_with_db: TestClient, db_session: Session) -> None:
+    for name in ("charlie", "alpha", "bravo"):
+        _create_plugin(db_session, name)
+    response = client_with_db.get("/api/plugins", params={"limit": 1, "offset": 1})
+    assert [plugin["name"] for plugin in response.json()] == ["bravo"]
+
+
+def test_import_manifest_creates_plugin_and_version(
+    db_session: Session, tmp_path: Path
+) -> None:
+    _write_manifest(tmp_path / "sample_plugin")
+    assert import_plugins(db_session, tmp_path) == 1
+    plugin = db_session.scalar(select(Plugin).where(Plugin.name == "sample_plugin"))
+    assert plugin is not None
+    assert plugin.plugin_type == "service"
+    assert len(plugin.versions) == 1
+
+
+def test_import_manifest_twice_is_idempotent(db_session: Session, tmp_path: Path) -> None:
+    _write_manifest(tmp_path / "sample_plugin")
+    import_plugins(db_session, tmp_path)
+    import_plugins(db_session, tmp_path)
+    assert len(list(db_session.scalars(select(PluginVersion)))) == 1
+
+
+def test_import_manifest_missing_field_raises(tmp_path: Path) -> None:
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text('{"name": "incomplete"}', encoding="utf-8")
+    with pytest.raises(ValueError, match="manifest.json.*version"):
+        parse_manifest(manifest_path)
+
+
+def test_import_collects_nested_plugin(db_session: Session, tmp_path: Path) -> None:
+    _write_manifest(tmp_path / "collection_one" / "sample_plugin")
+    assert import_plugins(db_session, tmp_path) == 1
+    assert db_session.scalar(select(Plugin).where(Plugin.name == "sample_plugin")) is not None
+
+
+def test_permissions_are_stored(db_session: Session, tmp_path: Path) -> None:
+    _write_manifest(tmp_path / "sample_plugin", permissions=["net:download", "fs:write"])
+    import_plugins(db_session, tmp_path)
+    plugin = db_session.scalar(select(Plugin).where(Plugin.name == "sample_plugin"))
+    assert plugin is not None
+    assert plugin.permissions == ["net:download", "fs:write"]
+
+
+def test_author_is_preserved(db_session: Session, tmp_path: Path) -> None:
+    _write_manifest(tmp_path / "sample_plugin", author="Portfolio Author")
+    import_plugins(db_session, tmp_path)
+    plugin = db_session.scalar(select(Plugin).where(Plugin.name == "sample_plugin"))
+    assert plugin is not None
+    assert plugin.author == "Portfolio Author"
+
+
+def test_manifest_raw_is_kept(db_session: Session, tmp_path: Path) -> None:
+    manifest_path = _write_manifest(tmp_path / "sample_plugin", author="Raw Author")
+    expected = json.loads(manifest_path.read_text(encoding="utf-8"))
+    import_plugins(db_session, tmp_path)
+    version = db_session.scalar(select(PluginVersion))
+    assert version is not None
+    assert version.manifest_raw == expected
+
+
+def test_invalid_limit_returns_422(client_with_db: TestClient) -> None:
+    assert client_with_db.get("/api/plugins", params={"limit": 0}).status_code == 422
+
+
+def test_openapi_schema_available(client_with_db: TestClient) -> None:
+    response = client_with_db.get("/openapi.json")
+    assert response.status_code == 200
+    assert response.json()["info"]["title"] == "Omni Hub"
+
+
+def test_versions_endpoint_returns_imported_version(
+    client_with_db: TestClient, db_session: Session, tmp_path: Path
+) -> None:
+    _write_manifest(tmp_path / "sample_plugin")
+    import_plugins(db_session, tmp_path)
+    response = client_with_db.get("/api/plugins/sample_plugin/versions")
+    assert response.status_code == 200
+    assert response.json()[0]["version"] == "1.0.0"
+
+
+def test_versions_endpoint_returns_404_for_unknown(client_with_db: TestClient) -> None:
+    assert client_with_db.get("/api/plugins/unknown/versions").status_code == 404
+
+
+def test_collections_endpoint_is_empty(client_with_db: TestClient) -> None:
+    assert client_with_db.get("/api/collections").json() == []
+
