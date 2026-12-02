@@ -1,0 +1,73 @@
+"""HTTP API реестра плагинов Omni."""
+
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, HTTPException, Query
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session, selectinload
+
+from app.db import get_db
+from app.models import Collection, Plugin, PluginVersion
+from app.schemas import CollectionOut, PluginOut, PluginVersionOut
+
+app = FastAPI(
+    title="Omni Hub",
+    version="0.1.0",
+    description="HTTP-реестр плагинов Omni для поиска, просмотра манифестов и версий.",
+)
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.get("/api/plugins", response_model=list[PluginOut])
+def list_plugins(
+    db: Annotated[Session, Depends(get_db)],
+    q: str | None = None,
+    plugin_type: Annotated[str | None, Query(alias="type")] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[Plugin]:
+    statement = select(Plugin).options(selectinload(Plugin.versions))
+    if q:
+        pattern = f"%{q}%"
+        statement = statement.where(
+            or_(Plugin.name.ilike(pattern), Plugin.description.ilike(pattern))
+        )
+    if plugin_type is not None:
+        statement = statement.where(Plugin.plugin_type == plugin_type)
+    statement = statement.order_by(Plugin.name).offset(offset).limit(limit)
+    return list(db.scalars(statement).all())
+
+
+@app.get("/api/plugins/{name}", response_model=PluginOut)
+def get_plugin(name: str, db: Annotated[Session, Depends(get_db)]) -> Plugin:
+    plugin = db.scalar(
+        select(Plugin)
+        .options(selectinload(Plugin.versions))
+        .where(Plugin.name == name)
+    )
+    if plugin is None:
+        raise HTTPException(status_code=404, detail=f"Плагин '{name}' не найден")
+    return plugin
+
+
+@app.get("/api/plugins/{name}/versions", response_model=list[PluginVersionOut])
+def list_plugin_versions(name: str, db: Annotated[Session, Depends(get_db)]) -> list[PluginVersion]:
+    plugin = db.scalar(select(Plugin.id).where(Plugin.name == name))
+    if plugin is None:
+        raise HTTPException(status_code=404, detail=f"Плагин '{name}' не найден")
+    statement = (
+        select(PluginVersion)
+        .where(PluginVersion.plugin_id == plugin)
+        .order_by(PluginVersion.id)
+    )
+    return list(db.scalars(statement).all())
+
+
+@app.get("/api/collections", response_model=list[CollectionOut])
+def list_collections(db: Annotated[Session, Depends(get_db)]) -> list[Collection]:
+    return list(db.scalars(select(Collection).order_by(Collection.name)).all())
+

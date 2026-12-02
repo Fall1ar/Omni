@@ -36,3 +36,17 @@ plugins/**/__pycache__/
 plugins/**/*.pyc
 shared/**/__pycache__/
 *.pyc
+
+# Omni Hub (Python service)
+hub/.venv/
+hub/*.egg-info/
+hub/.pytest_cache/
+hub/.mypy_cache/
+hub/.ruff_cache/
+hub/htmlcov/
+hub/.coverage
+htmlcov/
+.coverage
+hub/*.db
+omni_hub.db
+hub/**/__pycache__/
