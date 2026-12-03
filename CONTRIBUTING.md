@@ -164,3 +164,8 @@ what happened is enough. If you can include the console output, that saves a rou
 
 Omni is released under the MIT License. By contributing you agree that your contribution is published under
 the same license.
+
+## Maintaining this repository
+
+If you help run this project, [docs/MAINTAINER.md](docs/MAINTAINER.md) has the reply templates, the review
+checklist, and the rules for handing out tasks.
