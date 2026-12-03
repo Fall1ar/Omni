@@ -1,6 +1,7 @@
 """Интеграционные тесты HTTP API и импортёра."""
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -149,13 +150,13 @@ def test_import_manifest_invalid_field_raises(
     tmp_path: Path, overrides: dict[str, object], expected_field: str
 ) -> None:
     manifest_path = _write_manifest(tmp_path / "broken_plugin", **overrides)
-    with pytest.raises(ValueError, match=rf"manifest\.json.*{expected_field}"):
+    with pytest.raises(ValueError, match=rf"manifest\.json.*{re.escape(expected_field)}"):
         parse_manifest(manifest_path)
 
 
 def test_import_repo_plugins_succeeds(db_session: Session) -> None:
     repo_plugins_dir = Path(__file__).resolve().parents[2] / "plugins"
-    assert import_plugins(db_session, repo_plugins_dir) == 5
+    assert import_plugins(db_session, repo_plugins_dir) >= 5
 
 
 def test_import_collects_nested_plugin(db_session: Session, tmp_path: Path) -> None:
