@@ -14,11 +14,6 @@ You can write in Russian, Kazakh or English - the answer comes in the same langu
 [#3](https://github.com/Fall1ar/Omni/issues/3) (the Russian README) or
 [#6](https://github.com/Fall1ar/Omni/issues/6) (the architecture diagram). They need no build, no code and no tests.
 
-> **This list is a snapshot** of the code as it was on 3 December 2026, and it will drift. That is fine as long
-> as somebody notices: if a task does not match the code anymore, comment on that issue and we will update it.
-> And if your own change makes a task wrong, fix the task in the same pull request. The full routine is in
-> [issue #32](https://github.com/Fall1ar/Omni/issues/32).
-
 ## A. Documentation - no code needed
 
 | # | Task | Difficulty | What it is |
