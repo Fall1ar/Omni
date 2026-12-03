@@ -1,0 +1,66 @@
+name: Bug report
+description: Something in Omni does not work the way it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. If this is your first issue on GitHub, that is completely fine -
+        just describe what you did and what happened, in your own words.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what did you get instead?
+      placeholder: |
+        Expected: ...
+        Actual: ...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How can someone else see the same thing?
+      placeholder: |
+        1. Start Omni
+        2. Open the Plugin Hub
+        3. See the error
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of Omni is affected?
+      options:
+        - Desktop app (Rust core)
+        - User interface
+        - A plugin
+        - Omni Hub (the HTTP service)
+        - Documentation
+        - Not sure
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: Omni version
+      description: The version from the settings screen, or the commit you are running.
+      placeholder: v0.1.0
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error output or logs
+      description: Paste the console output or the error message, if you have one.
+      render: shell
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched the open issues and did not find the same problem
+          required: true

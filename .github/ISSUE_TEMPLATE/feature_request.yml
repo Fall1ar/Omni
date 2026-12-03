@@ -1,0 +1,55 @@
+name: Feature request
+description: Suggest an improvement or a new feature for Omni
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. A short description is enough - you do not need to write a specification.
+        If the idea is small, it may already be in the task list, so feel free to pick it up directly.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the situation, not only the solution.
+      placeholder: When I import a plugin, I cannot see ...
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to happen?
+      description: Optional, but helpful.
+    validations:
+      required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where should this live?
+      options:
+        - Desktop app (Rust core)
+        - User interface
+        - Plugin
+        - Omni Hub (the HTTP service)
+        - Documentation
+        - Not sure
+    validations:
+      required: false
+  - type: dropdown
+    id: size
+    attributes:
+      label: How big is it, in your opinion?
+      description: This only helps to route the task, it does not limit what you may implement.
+      options:
+        - Small (under an hour)
+        - Medium (a few hours)
+        - Large (a day or more)
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I checked the task list and this is not already there
+          required: false
