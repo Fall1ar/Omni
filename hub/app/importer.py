@@ -3,9 +3,11 @@
 import argparse
 import json
 import logging
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from jsonschema import Draft202012Validator, ValidationError  # type: ignore[import-untyped]
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -13,7 +15,29 @@ from app.db import SessionLocal
 from app.models import Plugin, PluginVersion
 
 logger = logging.getLogger(__name__)
-REQUIRED_FIELDS = ("name", "version", "entrypoint")
+SCHEMA_PATH = Path(__file__).resolve().parent.parent / "manifest.schema.json"
+
+
+@lru_cache(maxsize=1)
+def _manifest_validator() -> Draft202012Validator:
+    with SCHEMA_PATH.open(encoding="utf-8") as schema_file:
+        schema = json.load(schema_file)
+    Draft202012Validator.check_schema(schema)
+    return Draft202012Validator(schema)
+
+
+def _format_validation_detail(error: ValidationError) -> str:
+    location = ".".join(str(part) for part in error.absolute_path)
+    if error.validator == "required":
+        missing = error.message.split("'")[1] if "'" in error.message else error.message
+        field = f"{location}.{missing}" if location else missing
+        return f"отсутствует обязательное поле '{field}'"
+    if error.validator == "additionalProperties":
+        extra = error.message.split("'")[1] if "'" in error.message else error.message
+        field = f"{location}.{extra}" if location else extra
+        return f"неизвестное поле '{field}'"
+    field = location or "<root>"
+    return f"некорректное значение поля '{field}': {error.message}"
 
 
 def parse_manifest(path: Path) -> dict[str, Any]:
@@ -26,9 +50,13 @@ def parse_manifest(path: Path) -> dict[str, Any]:
     if not isinstance(manifest, dict):
         raise TypeError(f"{path}: манифест должен быть JSON-объектом")
 
-    for field in REQUIRED_FIELDS:
-        if field not in manifest:
-            raise ValueError(f"{path}: отсутствует обязательное поле '{field}'")
+    errors = sorted(
+        _manifest_validator().iter_errors(manifest),
+        key=lambda err: [str(part) for part in err.absolute_path],
+    )
+    if errors:
+        details = "; ".join(_format_validation_detail(error) for error in errors)
+        raise ValueError(f"{path}: {details}")
 
     return manifest
 
