@@ -25,7 +25,7 @@ pub struct PluginManifest {
     pub version: String,
     #[serde(default)]
     pub description: String,
-    /// "worker" (консоль/форма) или "ui" (своя вкладка в Omni).
+    /// Тип плагина: "service", "app", "tool" или "daemon".
     #[serde(rename = "type", default = "default_plugin_type")]
     pub plugin_type: String,
     pub entrypoint: String,
@@ -80,7 +80,7 @@ pub struct PluginInfo {
     pub display_name: String,
     pub version: String,
     pub description: String,
-    /// "worker" | "ui"
+    /// "service" | "app" | "tool" | "daemon"
     #[serde(rename = "type")]
     pub plugin_type: String,
     pub state: PluginState,
