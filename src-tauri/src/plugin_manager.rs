@@ -87,6 +87,7 @@ pub struct PluginInfo {
     pub path: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pid: Option<u32>,
+    pub permissions: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ui_schema: Option<serde_json::Value>,
 }
@@ -242,6 +243,7 @@ impl PluginManager {
                     state,
                     path,
                     pid,
+                    permissions: manifest.permissions.clone(),
                     ui_schema: manifest.ui_schema.clone(),
                 }
             })
@@ -568,3 +570,54 @@ impl PluginManager {
 
 // Обёртка для Tauri managed state (требует Send + Sync)
 pub type SharedPluginManager = Arc<Mutex<PluginManager>>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plugin_info_exposes_permissions_and_defaults_empty() {
+        let base_dir = std::env::temp_dir().join(format!("omni_test_{}", uuid::Uuid::new_v4()));
+        let with_perms = base_dir.join("with_perms");
+        let without_perms = base_dir.join("without_perms");
+        std::fs::create_dir_all(&with_perms).expect("create with_perms dir");
+        std::fs::create_dir_all(&without_perms).expect("create without_perms dir");
+
+        std::fs::write(
+            with_perms.join("manifest.json"),
+            r#"{"name":"with_perms","version":"0.1.0","entrypoint":"main.py","permissions":["net:download","fs:write"]}"#,
+        )
+        .expect("write manifest with permissions");
+        std::fs::write(
+            without_perms.join("manifest.json"),
+            r#"{"name":"without_perms","version":"0.1.0","entrypoint":"main.py"}"#,
+        )
+        .expect("write manifest without permissions");
+
+        let (tx, _rx) = mpsc::channel(8);
+        let mut mgr = PluginManager::new(base_dir.clone(), base_dir.clone(), tx);
+        let plugins = mgr.discover().expect("discover plugins");
+
+        let info_with = plugins
+            .iter()
+            .find(|p| p.name == "with_perms")
+            .expect("with_perms plugin");
+        assert_eq!(info_with.permissions, vec!["net:download", "fs:write"]);
+        assert_eq!(
+            serde_json::to_value(info_with).expect("serialize")["permissions"],
+            serde_json::json!(["net:download", "fs:write"])
+        );
+
+        let info_without = plugins
+            .iter()
+            .find(|p| p.name == "without_perms")
+            .expect("without_perms plugin");
+        assert!(info_without.permissions.is_empty());
+        assert_eq!(
+            serde_json::to_value(info_without).expect("serialize")["permissions"],
+            serde_json::json!([])
+        );
+
+        let _ = std::fs::remove_dir_all(&base_dir);
+    }
+}
