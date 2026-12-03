@@ -141,3 +141,20 @@ if __name__ == "__main__":
 - Generated folders such as `node_modules/`, `src-tauri/target/`, `__pycache__/`, plugin `downloads/`, and plugin `data/` are ignored by git.
 - Plugin code should stay inside plugins. The Rust core starts, stops, tracks, imports, exports, and routes messages.
 - Plugin Hub can create a plugin template archive in the Downloads folder.
+
+## Contributing
+
+Omni is open to first-time contributors. The repository keeps a list of small, real tasks that anyone
+can pick up - including people who have never opened a pull request before.
+
+- [Tasks for new contributors](docs/JUNIOR_TASKS.md) - 23 tasks, from a glossary to a new API endpoint.
+- [Contributing guide](CONTRIBUTING.md) - the whole flow: local setup, branch, pull request, review.
+- [Start here issue](https://github.com/Fall1ar/Omni/issues/2) - if you do not know which task to take.
+
+The labels do the sorting: `good first issue`, `junior`, `difficulty: easy|medium|hard` and `area: docs|hub|core|frontend`.
+
+Issues, comments and pull request descriptions can be written in Russian, Kazakh or English - the
+answer comes in the same language.
+
+Some guides (the plugin guide, the protocol reference, the architecture diagram) are being written
+right now by new contributors - they are in the task list too.
