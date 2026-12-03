@@ -1,0 +1,57 @@
+name: Beginner task proposal
+description: Suggest a small task for a beginner, or pick up an existing one
+labels: ["junior", "good first issue"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is for small tasks that a beginner could do: documentation, a small fix, a test,
+        a tiny UI change. If you already know what you want to work on, just comment on that issue
+        instead of opening a new one.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of task is it?
+      options:
+        - Documentation
+        - Small bug fix
+        - Small feature
+        - Tests
+        - UI polish
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What should the contributor do?
+      description: One or two sentences. Concrete steps are better than a topic.
+      placeholder: Add an example of the daemon type to PLUGIN README.md
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Which files are involved?
+      description: Optional, but it saves a lot of searching.
+      placeholder: PLUGIN README.md, docs/PLUGIN_TYPES.md
+    validations:
+      required: false
+  - type: dropdown
+    id: difficulty
+    attributes:
+      label: How hard does it look?
+      options:
+        - Easy (30-60 minutes)
+        - Medium (a few hours)
+        - Hard (a day or more)
+    validations:
+      required: true
+  - type: input
+    id: language
+    attributes:
+      label: Which language should I use for the conversation?
+      description: You can also write in Kazakh or English - just say which one you prefer.
+      placeholder: Russian
+    validations:
+      required: false
