@@ -1,4 +1,4 @@
-name: Omni Hub CI
+name: Omni CI
 
 on:
   push:
@@ -8,6 +8,19 @@ on:
   pull_request:
 
 jobs:
+  core:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Check the Rust core and the test code
+        run: cargo check --manifest-path src-tauri/Cargo.toml --all-targets
+      - name: Run the Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
   test:
     runs-on: ubuntu-latest
     services:
@@ -55,4 +68,3 @@ jobs:
           trap 'docker compose down -v' EXIT
           docker compose up -d --build --wait
           curl -fsS http://localhost:8000/health
-
