@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: I do not know which task to take
+    url: https://github.com/Fall1ar/Omni/issues/2
+    about: The welcome issue explains how the labels work and where to start.
