@@ -1,0 +1,61 @@
+# Omni Hub
+
+FastAPI + PostgreSQL backend for Omni.
+
+## Environment Variables
+
+Copy `hub/.env.example` to `hub/.env` and adjust as needed:
+
+```bash
+cp hub/.env.example hub/.env
+```
+
+| Variable | Default in `hub/.env.example` | Description |
+| :--- | :--- | :--- |
+| `DATABASE_URL` | `postgresql+psycopg://omni:change-me@localhost:5432/omni_hub` | SQLAlchemy / Alembic PostgreSQL connection string used by the API, migrations, and importer. |
+| `POSTGRES_USER` | `omni` | PostgreSQL user created by `docker-compose.yml`. |
+| `POSTGRES_PASSWORD` | `change-me` | PostgreSQL password created by `docker-compose.yml`. |
+| `POSTGRES_DB` | `omni_hub` | PostgreSQL database name created by `docker-compose.yml`. |
+
+## Run Locally (Python + PostgreSQL)
+
+Ensure PostgreSQL is running and `DATABASE_URL` points to it, then run from the repository root:
+
+```bash
+# 1. Install hub with dev dependencies
+python -m pip install -e "hub[dev]"
+
+# 2. Apply database migrations
+alembic -c hub/alembic.ini upgrade head
+
+# 3. Import plugin metadata into the database
+python -m app.importer --plugins-dir plugins
+
+# 4. Start the development server
+uvicorn app.main:app --app-dir hub --reload
+```
+
+Verify the server is up:
+
+```bash
+curl -fsS http://localhost:8000/health
+```
+
+## Run with Docker Compose
+
+Alternatively, start both PostgreSQL and the API container from `hub/`:
+
+```bash
+cd hub
+docker compose up --build
+```
+
+This runs `alembic upgrade head` and starts `uvicorn app.main:app` on port `8000`.
+
+## Checks & Tests
+
+```bash
+ruff check hub
+mypy hub/app
+pytest hub/tests -q --cov=hub/app --cov-report=term-missing --cov-fail-under=80
+```
