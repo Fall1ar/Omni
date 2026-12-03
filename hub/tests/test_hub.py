@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.importer import import_plugins, parse_manifest
@@ -52,6 +53,27 @@ def test_health_ok(client_with_db: TestClient) -> None:
     response = client_with_db.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_ready_ok(client_with_db: TestClient) -> None:
+    response = client_with_db.get("/ready")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ready"}
+
+
+def test_ready_database_unavailable(
+    client_with_db: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail_execute(_statement: object) -> None:
+        raise SQLAlchemyError("database is unavailable")
+
+    monkeypatch.setattr(db_session, "execute", fail_execute)
+
+    response = client_with_db.get("/ready")
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Database unavailable"}
 
 
 def test_list_plugins_empty(client_with_db: TestClient) -> None:
