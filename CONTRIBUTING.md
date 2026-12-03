@@ -38,6 +38,24 @@ When you have chosen a task:
    suggestion - that is fine, there are plenty of tasks.
 3. Fork the repository, create a branch, and make the change.
 
+### Tasks are snapshots
+
+Every task was written against the code as it was on a certain day, and it will keep drifting away from it.
+Two rules keep the list honest:
+
+- **If a task does not match the code anymore, say so before you start.** Comment on the issue and we will fix
+  the description. Do not implement a task that asks for something the code has already changed - you would be
+  solving the wrong problem.
+- **If your change makes a task wrong, fix the task in the same pull request.** The list lives in
+  [docs/JUNIOR_TASKS.md](docs/JUNIOR_TASKS.md), and it is only useful while it matches the code.
+
+The hints in a task describe one reasonable way to solve it, not the only way. If you found a cleaner approach,
+take it and explain it in your pull request - that is a good contribution too.
+
+Keeping the list fresh is a task of its own:
+[#32 - Keep the task list in sync with the code](https://github.com/Fall1ar/Omni/issues/32). Mark a task with
+the `stale` label if its description no longer matches the code.
+
 ## 2. Set up the project locally
 
 Requirements: **Windows**, **Node.js 18+**, **Rust stable**, **Python 3.10+** available as `python` in PATH.
