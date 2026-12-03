@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omni.local/schemas/manifest.schema.json",
+  "title": "Omni Plugin Manifest",
+  "description": "Schema for Omni plugin manifest.json files.",
+  "type": "object",
+  "required": ["name", "version", "entrypoint"],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "display_name": {
+      "type": "string",
+      "maxLength": 255
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "description": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string",
+      "enum": ["service", "app", "tool", "daemon"]
+    },
+    "entrypoint": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024
+    },
+    "python": {
+      "type": "string",
+      "maxLength": 255
+    },
+    "author": {
+      "type": ["string", "null"],
+      "maxLength": 255
+    },
+    "homepage": {
+      "type": ["string", "null"],
+      "maxLength": 2048
+    },
+    "license": {
+      "type": ["string", "null"],
+      "maxLength": 100
+    },
+    "permissions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "auto_start": {
+      "type": "boolean"
+    },
+    "idle_timeout_sec": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "ui_schema": {
+      "type": ["object", "null"]
+    }
+  }
+}

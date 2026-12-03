@@ -4,7 +4,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
 WORKDIR /app
-COPY pyproject.toml alembic.ini ./
+COPY pyproject.toml alembic.ini manifest.schema.json ./
 COPY app ./app
 COPY alembic ./alembic
 RUN pip install --no-cache-dir . \
