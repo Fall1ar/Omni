@@ -11,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.importer import import_plugins, parse_manifest
-from app.models import Plugin, PluginVersion
+from app.models import Collection, Plugin, PluginVersion
 
 
 def _write_manifest(directory: Path, **overrides: object) -> Path:
@@ -132,9 +132,7 @@ def test_limit_and_offset(client_with_db: TestClient, db_session: Session) -> No
     assert [plugin["name"] for plugin in response.json()] == ["bravo"]
 
 
-def test_import_manifest_creates_plugin_and_version(
-    db_session: Session, tmp_path: Path
-) -> None:
+def test_import_manifest_creates_plugin_and_version(db_session: Session, tmp_path: Path) -> None:
     _write_manifest(tmp_path / "sample_plugin")
     assert import_plugins(db_session, tmp_path) == 1
     plugin = db_session.scalar(select(Plugin).where(Plugin.name == "sample_plugin"))
@@ -243,3 +241,74 @@ def test_versions_endpoint_returns_404_for_unknown(client_with_db: TestClient) -
 def test_collections_endpoint_is_empty(client_with_db: TestClient) -> None:
     assert client_with_db.get("/api/collections").json() == []
 
+
+def test_stats_empty(client_with_db: TestClient) -> None:
+    response = client_with_db.get("/api/stats")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "plugins": 0,
+        "versions": 0,
+        "collections": 0,
+        "by_type": {},
+    }
+
+
+def test_stats_with_imported_plugins(
+    client_with_db: TestClient, db_session: Session, tmp_path: Path
+) -> None:
+    _write_manifest(tmp_path / "sample_plugin")
+    assert import_plugins(db_session, tmp_path) == 1
+
+    response = client_with_db.get("/api/stats")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "plugins": 1,
+        "versions": 1,
+        "collections": 0,
+        "by_type": {"service": 1},
+    }
+
+
+def test_stats_multiple_types_and_collections(
+    client_with_db: TestClient, db_session: Session
+) -> None:
+    _create_plugin(db_session, "plugin_one", "service")
+    _create_plugin(db_session, "plugin_two", "service")
+    _create_plugin(db_session, "plugin_three", "daemon")
+
+    db_session.add(Collection(name="Test Collection"))
+    db_session.commit()
+
+    response = client_with_db.get("/api/stats")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "plugins": 3,
+        "versions": 0,
+        "collections": 1,
+        "by_type": {"service": 2, "daemon": 1},
+    }
+
+
+def test_stats_multiple_versions(
+    client_with_db: TestClient, db_session: Session, tmp_path: Path
+) -> None:
+    plugin_dir = tmp_path / "sample_plugin"
+
+    _write_manifest(plugin_dir, version="1.0.0")
+    assert import_plugins(db_session, tmp_path) == 1
+
+    _write_manifest(plugin_dir, version="2.0.0")
+    assert import_plugins(db_session, tmp_path) == 1
+
+    response = client_with_db.get("/api/stats")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "plugins": 1,
+        "versions": 2,
+        "collections": 0,
+        "by_type": {"service": 1},
+    }

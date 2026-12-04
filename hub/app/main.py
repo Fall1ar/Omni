@@ -3,7 +3,7 @@
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Query
-from sqlalchemy import or_, select, text
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
@@ -31,6 +31,23 @@ def ready(db: Annotated[Session, Depends(get_db)]) -> dict[str, str]:
         raise HTTPException(status_code=503, detail="Database unavailable") from exc
     return {"status": "ready"}
 
+@app.get("/api/stats")
+def get_stats(
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, int | dict[str, int]]:
+    by_type = {
+        plugin_type: count
+        for plugin_type, count in db.execute(
+            select(Plugin.plugin_type, func.count()).group_by(Plugin.plugin_type)
+        )
+    }
+
+    return {
+        "plugins": sum(by_type.values()),
+        "versions": db.scalar(select(func.count()).select_from(PluginVersion)) or 0,
+        "collections": db.scalar(select(func.count()).select_from(Collection)) or 0,
+        "by_type": by_type,
+    }
 
 @app.get("/api/plugins", response_model=list[PluginOut])
 def list_plugins(
