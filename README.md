@@ -90,6 +90,7 @@ Interactive API documentation is available at `/docs` and `/redoc`.
 |---|---|---|
 | GET | `/health` | Liveness check |
 | GET | `/api/plugins` | List/search plugins; filter by `type`, paginate with `limit` and `offset` |
+| GET | `/api/stats` | Get total plugins, versions, collections, and plugin counts by type |
 | GET | `/api/plugins/{name}` | Plugin details and versions |
 | GET | `/api/plugins/{name}/versions` | Plugin versions |
 | GET | `/api/collections` | Collections |
