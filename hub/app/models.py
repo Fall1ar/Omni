@@ -1,11 +1,13 @@
 """Модели базы данных реестра."""
 
 from datetime import datetime
+from enum import StrEnum
 
 from sqlalchemy import (
     JSON,
     Boolean,
     DateTime,
+    Enum,
     ForeignKey,
     Integer,
     String,
@@ -14,6 +16,13 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+class PluginType(StrEnum):
+    SERVICE = "service"
+    APP = "app"
+    TOOL = "tool"
+    DAEMON = "daemon"
 
 
 class Base(DeclarativeBase):
@@ -27,7 +36,18 @@ class Plugin(Base):
     name: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
     display_name: Mapped[str] = mapped_column(String(255), default="", nullable=False)
     description: Mapped[str] = mapped_column(Text, default="", nullable=False)
-    plugin_type: Mapped[str] = mapped_column(String(100), default="worker", nullable=False)
+    plugin_type: Mapped[PluginType] = mapped_column(
+        Enum(
+            PluginType,
+            values_callable=lambda members: [item.value for item in members],
+            native_enum=False,
+            create_constraint=True,
+            name="ck_plugins_plugin_type",
+            length=100,
+        ),
+        default=PluginType.SERVICE,
+        nullable=False,
+    )
     author: Mapped[str | None] = mapped_column(String(255), nullable=True)
     homepage: Mapped[str | None] = mapped_column(String(2048), nullable=True)
     license: Mapped[str | None] = mapped_column(String(100), nullable=True)
@@ -89,4 +109,3 @@ class CollectionItem(Base):
 
     collection: Mapped[Collection] = relationship(back_populates="items")
     plugin: Mapped[Plugin] = relationship()
-

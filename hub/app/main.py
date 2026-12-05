@@ -36,7 +36,7 @@ def get_stats(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, int | dict[str, int]]:
     by_type = {
-        plugin_type: count
+        plugin_type.value: count
         for plugin_type, count in db.execute(
             select(Plugin.plugin_type, func.count()).group_by(Plugin.plugin_type)
         )
