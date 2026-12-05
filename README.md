@@ -150,6 +150,7 @@ can pick up - including people who have never opened a pull request before.
 
 - [Tasks for new contributors](docs/JUNIOR_TASKS.md) - 23 tasks, from a glossary to a new API endpoint.
 - [Contributing guide](CONTRIBUTING.md) - the whole flow: local setup, branch, pull request, review.
+- [Project glossary](docs/GLOSSARY.md) - plain-language definitions of the terms used across Omni.
 - [Start here issue](https://github.com/Fall1ar/Omni/issues/2) - if you do not know which task to take.
 
 The labels do the sorting: `good first issue`, `junior`, `difficulty: easy|medium|hard` and `area: docs|hub|core|frontend`.
