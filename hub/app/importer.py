@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import SessionLocal
-from app.models import Plugin, PluginVersion
+from app.models import Plugin, PluginType, PluginVersion
 
 logger = logging.getLogger(__name__)
 SCHEMA_PATH = Path(__file__).resolve().parent.parent / "manifest.schema.json"
@@ -93,7 +93,7 @@ def import_plugins(db: Session, plugins_dir: Path) -> int:
 
             plugin.display_name = manifest.get("display_name", "")
             plugin.description = manifest.get("description", "")
-            plugin.plugin_type = manifest.get("type", "worker")
+            plugin.plugin_type = PluginType(manifest.get("type", PluginType.SERVICE))
             plugin.author = manifest.get("author")
             plugin.homepage = manifest.get("homepage")
             plugin.license = manifest.get("license")

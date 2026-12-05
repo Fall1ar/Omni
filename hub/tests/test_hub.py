@@ -11,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.importer import import_plugins, parse_manifest
-from app.models import Collection, Plugin, PluginVersion
+from app.models import Collection, Plugin, PluginType, PluginVersion
 
 
 def _write_manifest(directory: Path, **overrides: object) -> Path:
@@ -312,3 +312,28 @@ def test_stats_multiple_versions(
         "collections": 0,
         "by_type": {"service": 1},
     }
+
+
+@pytest.mark.parametrize("kind", [*PluginType, None])
+def test_import_plugin_type(db_session: Session, tmp_path: Path, kind: PluginType | None) -> None:
+    path = _write_manifest(tmp_path / "plugin")
+    manifest = json.loads(path.read_text())
+    if kind is None:
+        del manifest["type"]
+    else:
+        manifest["type"] = kind.value
+    path.write_text(json.dumps(manifest))
+    import_plugins(db_session, tmp_path)
+    assert db_session.scalar(select(Plugin.plugin_type)) is (kind or PluginType.SERVICE)
+
+
+def test_model_default(db_session: Session) -> None:
+    db_session.add(Plugin(name="default"))
+    db_session.commit()
+    assert db_session.scalar(select(Plugin.plugin_type)) is PluginType.SERVICE
+
+
+def test_import_unknown_type(db_session: Session, tmp_path: Path) -> None:
+    _write_manifest(tmp_path / "broken", type="worker")
+    with pytest.raises(ValueError, match=r"manifest\.json.*'type'.*'worker'.*'service'"):
+        import_plugins(db_session, tmp_path)
