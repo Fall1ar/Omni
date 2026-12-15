@@ -122,14 +122,43 @@ def test_mcp_search_plugins(mcp_client: TestClient, db_session: Session) -> None
     _add_plugin(db_session, "manga_viewer", "app")
     session_id = _init(mcp_client)
     found = _call(mcp_client, session_id, "search_plugins", {"query": "media"})
-    assert [plugin["name"] for plugin in found] == ["media_downloader"]
-    assert found[0]["versions"][0]["entrypoint"] == "main.py"
+    assert [plugin["name"] for plugin in found["plugins"]] == ["media_downloader"]
+    assert found["count"] == 1
+    assert found["plugins"][0]["versions"][0]["entrypoint"] == "main.py"
 
     everything = _call(mcp_client, session_id, "search_plugins", {})
-    assert {plugin["name"] for plugin in everything} == {"media_downloader", "manga_viewer"}
+    assert {plugin["name"] for plugin in everything["plugins"]} == {"media_downloader", "manga_viewer"}
+    assert everything["count"] == 2
 
     only_tools = _call(mcp_client, session_id, "search_plugins", {"plugin_type": "tool"})
-    assert [plugin["name"] for plugin in only_tools] == ["media_downloader"]
+    assert [plugin["name"] for plugin in only_tools["plugins"]] == ["media_downloader"]
+
+
+def test_mcp_search_plugins_text_has_all_results(mcp_client: TestClient, db_session: Session) -> None:
+    """Текстовый ответ MCP должен содержать все результаты, а не только первый.
+
+    Регрессия: список в ответе попадал в content[0].text только первым элементом,
+    и клиент, читающий текст, видел один плагин вместо всех.
+    """
+    _add_plugin(db_session, "alpha_tool")
+    _add_plugin(db_session, "beta_tool")
+    session_id = _init(mcp_client)
+    headers = dict(HDR)
+    headers["mcp-session-id"] = session_id
+    response = mcp_client.post(
+        "/mcp",
+        json={
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {"name": "search_plugins", "arguments": {}},
+        },
+        headers=headers,
+    )
+    assert response.status_code == 200
+    text = _payload(response)["result"]["content"][0]["text"]
+    assert "alpha_tool" in text
+    assert "beta_tool" in text
 
 
 def test_mcp_get_plugin(mcp_client: TestClient, db_session: Session) -> None:
