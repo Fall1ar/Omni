@@ -50,3 +50,4 @@ htmlcov/
 hub/*.db
 omni_hub.db
 hub/**/__pycache__/
+.neon
