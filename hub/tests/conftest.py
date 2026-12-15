@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.db import get_db
-from app.main import app
+from app.main import create_app
 from app.models import Base
 
 
@@ -33,8 +33,9 @@ def client_with_db(db_session: Session) -> Generator[TestClient, None, None]:
     def override_get_db() -> Generator[Session, None, None]:
         yield db_session
 
-    app.dependency_overrides[get_db] = override_get_db
-    with TestClient(app) as client:
+    application = create_app()
+    application.dependency_overrides[get_db] = override_get_db
+    with TestClient(application) as client:
         yield client
-    app.dependency_overrides.clear()
+    application.dependency_overrides.clear()
 
