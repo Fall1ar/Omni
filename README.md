@@ -99,9 +99,13 @@ Plugin records are populated by the importer; write endpoints are not part of th
 
 ### Public deployment
 
+The Hub is live: **https://omni-hub-hpn4.onrender.com** — the same domain serves the landing
+page, the REST API (`/api/*`) and the MCP endpoint (`/mcp`). Database is Neon, hosting is
+Render's free tier.
+
 The Hub is ready to run in the cloud: the Docker image applies migrations on boot, listens on
 `$PORT` and works with any hosted PostgreSQL. See [hub/DEPLOY.md](hub/DEPLOY.md) for
-Neon + Koyeb (or Hugging Face Spaces, Railway, Fly.io, Render) step by step.
+Neon + Render (or Hugging Face Spaces, Railway, Fly.io) step by step.
 
 ### MCP endpoint
 
@@ -109,7 +113,7 @@ The same Hub speaks the Model Context Protocol over streamable HTTP at `/mcp`, s
 client can search the registry and read plugin cards:
 
 ```bash
-claude mcp add --transport http omni-hub https://<domain>/mcp
+claude mcp add --transport http omni-hub https://omni-hub-hpn4.onrender.com/mcp
 ```
 
 | Tool | What it does |
