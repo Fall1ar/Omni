@@ -22,6 +22,10 @@ jobs:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
         run: |
+          if [ -z "$RENDER_API_KEY" ]; then
+            echo "секрет RENDER_API_KEY не задан — деплой пропущен (ключ отозван, ждём новый)"
+            exit 0
+          fi
           set -eu
           code=$(curl -sS -o /tmp/deploy.json -w "%{http_code}" -X POST "https://api.render.com/v1/services/$SERVICE_ID/deploys" -H "Authorization: Bearer $RENDER_API_KEY" -H "Accept: application/json" -H "Content-Type: application/json" -d '{"clearCache":"do_not_clear"}')
           echo "деплой запущен, HTTP $code"
