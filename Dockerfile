@@ -11,6 +11,8 @@ WORKDIR /app
 COPY hub/pyproject.toml hub/alembic.ini hub/manifest.schema.json ./
 COPY hub/app ./app
 COPY hub/alembic ./alembic
+# Посадочная страница — чтобы по одному домену отдавались и витрина, и API.
+COPY site/index.html ./site/index.html
 RUN pip install --no-cache-dir . \
     && adduser --disabled-password --gecos "" --uid 10001 appuser
 

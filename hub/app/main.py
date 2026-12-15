@@ -2,9 +2,11 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
+from fastapi.responses import HTMLResponse
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
@@ -15,6 +17,34 @@ from app.models import Collection, Plugin, PluginVersion
 from app.schemas import CollectionOut, PluginOut, PluginVersionOut
 
 router = APIRouter()
+
+HUB_DIR = Path(__file__).resolve().parent.parent
+# Посадочная страница лежит рядом с сервисом: в образе — /app/site/index.html,
+# в репозитории — site/index.html на уровень выше каталога hub.
+LANDING_CANDIDATES = (
+    HUB_DIR / "site" / "index.html",
+    HUB_DIR.parent / "site" / "index.html",
+)
+
+
+def _landing_page() -> str | None:
+    for candidate in LANDING_CANDIDATES:
+        if candidate.is_file():
+            return candidate.read_text(encoding="utf-8")
+    return None
+
+
+@router.get("/", response_class=HTMLResponse, include_in_schema=False)
+def landing() -> HTMLResponse:
+    """Отдаёт посадочную страницу проекта, если она есть рядом с сервисом."""
+    page = _landing_page()
+    if page is None:
+        return HTMLResponse(
+            "<!doctype html><meta charset=\"utf-8\"><title>Omni Hub</title>"
+            "<p>Omni Hub работает. API: <a href=\"/docs\">/docs</a>, "
+            "MCP: <code>/mcp</code>.</p>"
+        )
+    return HTMLResponse(page)
 
 
 @router.get("/health")

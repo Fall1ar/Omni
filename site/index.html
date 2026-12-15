@@ -262,7 +262,7 @@ uvicorn app.main:app --app-dir hub --reload</pre>
       <h2 class="sec-title">Реестр</h2>
       <p class="sec-sub" id="regSub">Живые данные из Omni Hub — если адрес задан, страница подтягивает его сам.</p>
       <div class="plugins" id="pluginList">
-        <div class="empty">Hub не подключён: укажи <span class="mono">HUB_URL</span> в начале файла, и здесь появятся плагины.</div>
+        <div class="empty">Hub не подключён: укажи <span class="mono">HUB_URL</span> в начале файла (или открой страницу с адреса самого Hub), и здесь появятся плагины.</div>
       </div>
     </section>
 
@@ -281,8 +281,10 @@ uvicorn app.main:app --app-dir hub --reload</pre>
 </main>
 
 <script>
-// Адрес задеплоенного Omni Hub. Например: "https://omni-hub.example.com"
+// Адрес задеплоенного Omni Hub. Пусто = тот же домен, откуда открыта страница:
+// страница лежит рядом с Hub (или отдаётся им же), поэтому адрес известен сам.
 const HUB_URL = "";
+const HUB = HUB_URL || window.location.origin;
 
 const THEME_KEY = "omni-theme";
 function applyTheme(t){
@@ -317,15 +319,15 @@ function setText(id, value){
   if (el) el.textContent = value;
 }
 
-if (HUB_URL) {
-  fetch(HUB_URL + "/api/stats").then(function(r){ return r.json(); }).then(function(stats){
+if (HUB) {
+  fetch(HUB + "/api/stats").then(function(r){ return r.json(); }).then(function(stats){
     setText("sPlugins", stats.plugins);
     setText("sVersions", stats.versions);
     setText("sCollections", stats.collections);
     setText("sTypes", Object.keys(stats.by_type || {}).length);
   }).catch(function(){});
 
-  fetch(HUB_URL + "/api/plugins?limit=24").then(function(r){ return r.json(); }).then(function(list){
+  fetch(HUB + "/api/plugins?limit=24").then(function(r){ return r.json(); }).then(function(list){
     if (!list || !list.length) return;
     var box = document.getElementById("pluginList");
     box.innerHTML = "";
@@ -346,7 +348,7 @@ if (HUB_URL) {
       el.appendChild(head); el.appendChild(desc);
       box.appendChild(el);
     });
-    document.getElementById("regSub").textContent = "Живые данные из " + HUB_URL;
+    document.getElementById("regSub").textContent = "Живые данные из " + HUB;
   }).catch(function(){});
 }
 </script>
