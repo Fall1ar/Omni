@@ -1,29 +1,28 @@
 """HTTP API реестра плагинов Omni."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_db
+from app.mcp_server import build_server, transport_security
 from app.models import Collection, Plugin, PluginVersion
 from app.schemas import CollectionOut, PluginOut, PluginVersionOut
 
-app = FastAPI(
-    title="Omni Hub",
-    version="0.1.0",
-    description="HTTP-реестр плагинов Omni для поиска, просмотра манифестов и версий.",
-)
+router = APIRouter()
 
 
-@app.get("/health")
+@router.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/ready")
+@router.get("/ready")
 def ready(db: Annotated[Session, Depends(get_db)]) -> dict[str, str]:
     try:
         db.execute(text("SELECT 1"))
@@ -31,7 +30,8 @@ def ready(db: Annotated[Session, Depends(get_db)]) -> dict[str, str]:
         raise HTTPException(status_code=503, detail="Database unavailable") from exc
     return {"status": "ready"}
 
-@app.get("/api/stats")
+
+@router.get("/api/stats")
 def get_stats(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, int | dict[str, int]]:
@@ -49,7 +49,8 @@ def get_stats(
         "by_type": by_type,
     }
 
-@app.get("/api/plugins", response_model=list[PluginOut])
+
+@router.get("/api/plugins", response_model=list[PluginOut])
 def list_plugins(
     db: Annotated[Session, Depends(get_db)],
     q: str | None = None,
@@ -69,7 +70,7 @@ def list_plugins(
     return list(db.scalars(statement).all())
 
 
-@app.get("/api/plugins/{name}", response_model=PluginOut)
+@router.get("/api/plugins/{name}", response_model=PluginOut)
 def get_plugin(name: str, db: Annotated[Session, Depends(get_db)]) -> Plugin:
     plugin = db.scalar(
         select(Plugin)
@@ -81,7 +82,7 @@ def get_plugin(name: str, db: Annotated[Session, Depends(get_db)]) -> Plugin:
     return plugin
 
 
-@app.get("/api/plugins/{name}/versions", response_model=list[PluginVersionOut])
+@router.get("/api/plugins/{name}/versions", response_model=list[PluginVersionOut])
 def list_plugin_versions(name: str, db: Annotated[Session, Depends(get_db)]) -> list[PluginVersion]:
     plugin = db.scalar(select(Plugin.id).where(Plugin.name == name))
     if plugin is None:
@@ -94,7 +95,40 @@ def list_plugin_versions(name: str, db: Annotated[Session, Depends(get_db)]) -> 
     return list(db.scalars(statement).all())
 
 
-@app.get("/api/collections", response_model=list[CollectionOut])
+@router.get("/api/collections", response_model=list[CollectionOut])
 def list_collections(db: Annotated[Session, Depends(get_db)]) -> list[Collection]:
     return list(db.scalars(select(Collection).order_by(Collection.name)).all())
 
+
+def create_app() -> FastAPI:
+    """Собирает приложение вместе с MCP-сервером.
+
+    MCP-сервер создаётся на каждый экземпляр приложения: менеджер сессий
+    в SDK — синглтон, который нельзя запускать повторно.
+    """
+    server = build_server()
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        async with server.session_manager.run():
+            yield
+
+    application = FastAPI(
+        title="Omni Hub",
+        version="0.1.0",
+        description="HTTP-реестр плагинов Omni для поиска, просмотра манифестов и версий.",
+        lifespan=lifespan,
+    )
+    application.include_router(router)
+    # MCP-эндпоинт монтируется последним, чтобы REST-маршруты выше имели приоритет.
+    application.mount(
+        "/",
+        server.streamable_http_app(
+            streamable_http_path="/mcp",
+            transport_security=transport_security(),
+        ),
+    )
+    return application
+
+
+app = create_app()

@@ -97,6 +97,34 @@ Interactive API documentation is available at `/docs` and `/redoc`.
 
 Plugin records are populated by the importer; write endpoints are not part of this phase.
 
+### Public deployment
+
+The Hub is ready to run in the cloud: the Docker image applies migrations on boot, listens on
+`$PORT` and works with any hosted PostgreSQL. See [hub/DEPLOY.md](hub/DEPLOY.md) for
+Neon + Koyeb (or Hugging Face Spaces, Railway, Fly.io, Render) step by step.
+
+### MCP endpoint
+
+The same Hub speaks the Model Context Protocol over streamable HTTP at `/mcp`, so any MCP
+client can search the registry and read plugin cards:
+
+```bash
+claude mcp add --transport http omni-hub https://<domain>/mcp
+```
+
+| Tool | What it does |
+|---|---|
+| `search_plugins` | Search the registry by name or description, filter by type |
+| `get_plugin` | Full plugin card: author, license, permissions, versions, entrypoints |
+| `hub_stats` | Plugin, version and collection counters |
+| `list_collections` | Curated plugin bundles |
+
+### Landing page
+
+[site/index.html](site/index.html) is a single-file landing page in the same visual language
+as the rest of the project. Set `HUB_URL` at the top of the file to your deployed Hub and
+publish it as a static site.
+
 ## Plugin Layout
 
 Each plugin is a folder with a `manifest.json` and Python entrypoint:

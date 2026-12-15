@@ -52,6 +52,23 @@ docker compose up --build
 
 This runs `alembic upgrade head` and starts `uvicorn app.main:app` on port `8000`.
 
+## MCP endpoint
+
+The Hub also speaks the Model Context Protocol over streamable HTTP on `/mcp`, so AI clients
+can query the registry directly:
+
+```bash
+claude mcp add --transport http omni-hub https://<domain>/mcp
+```
+
+Tools: `search_plugins`, `get_plugin`, `hub_stats`, `list_collections`. Set
+`MCP_ALLOWED_HOSTS` (comma separated) to restrict which Host headers are served.
+
+## Deploy
+
+See [DEPLOY.md](DEPLOY.md) for a step-by-step guide: hosted PostgreSQL, a public URL, and
+importing the repository plugins into the registry.
+
 ## Checks & Tests
 
 ```bash
