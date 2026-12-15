@@ -1,0 +1,61 @@
+name: Deploy to Render
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+# Собственный автодеплой Render по коммиту не работает: сервис создан через API
+# без GitHub App, поэтому Render не получает push-события. Здесь деплой
+# запускается вручную через API — после каждого мержа в main.
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deploy
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+        run: |
+          set -eu
+          code=$(curl -sS -o /tmp/deploy.json -w "%{http_code}" -X POST "https://api.render.com/v1/services/$SERVICE_ID/deploys" -H "Authorization: Bearer $RENDER_API_KEY" -H "Accept: application/json" -H "Content-Type: application/json" -d '{"clearCache":"do_not_clear"}')
+          echo "деплой запущен, HTTP $code"
+          cat /tmp/deploy.json
+          test "$code" = "200" -o "$code" = "201"
+
+      - name: Wait for the deploy to go live
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+        run: |
+          set -eu
+          for i in $(seq 1 30); do
+            status=$(curl -sS --max-time 25 -H "Authorization: Bearer $RENDER_API_KEY" -H "Accept: application/json" "https://api.render.com/v1/services/$SERVICE_ID/deploys?limit=1" | python3 -c "import json,sys; d=json.load(sys.stdin); it=d[0] if isinstance(d,list) else d.get('deployList',[{}])[0]; dep=it.get('deploy',it); print(dep.get('status','?'))")
+            echo "статус деплоя: $status"
+            case "$status" in
+              live) echo "деплой жив"; exit 0 ;;
+              failed*|deactivated*) echo "деплой упал"; exit 1 ;;
+            esac
+            sleep 20
+          done
+          echo "деплой не успел за 10 минут"
+          exit 1
+
+      - name: Smoke test
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+        run: |
+          set -eu
+          url=$(curl -sS --max-time 25 -H "Authorization: Bearer $RENDER_API_KEY" -H "Accept: application/json" "https://api.render.com/v1/services/$SERVICE_ID" | python3 -c "import json,sys; d=json.load(sys.stdin); svc=d.get('service',d); print(svc.get('serviceDetails',{}).get('url',''))")
+          echo "домен: $url"
+          test -n "$url"
+          curl -fsS --max-time 30 "$url/health"
+          echo
+          curl -fsS --max-time 30 "$url/api/stats"
+          echo
