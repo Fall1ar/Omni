@@ -8,8 +8,10 @@ into an MCP endpoint that any AI client can connect to.
 
 - **A PostgreSQL database.** [Neon](https://neon.tech) has a free tier, no card, and gives
   you a pooled connection string in about two minutes.
-- **A host that builds a Dockerfile and gives you a public domain.** [Koyeb](https://koyeb.com)
-  works on a free tier; Railway, Fly.io, Render and Hugging Face Spaces work as well.
+- **A host that builds a Dockerfile and gives you a public domain.** [Render](https://render.com)
+  works on a free tier without a credit card; Hugging Face Spaces, Railway, Fly.io and
+  Cloud Run work as well. (Koyeb is no longer the recommendation: Mistral AI bought the
+  company in February 2026, so the platform is being folded into Mistral Compute.)
 
 ## 1. Database (Neon)
 
@@ -28,13 +30,42 @@ into an MCP endpoint that any AI client can connect to.
 The image runs `alembic upgrade head` before starting uvicorn, so the schema is created
 on the first boot. No separate migration job is needed.
 
-### Koyeb
+### Render
 
-1. Sign up at <https://koyeb.com> and connect your GitHub account.
-2. **Create Web Service** → deployment source **GitHub** → repository `Fall1ar/Omni` → branch `main`.
-3. Build settings: Dockerfile path `hub/Dockerfile`, port `8000`.
-4. Environment: `DATABASE_URL` = the Neon string from step 1.
-5. **Deploy.** You get `https://<service>-<id>.koyeb.app`.
+1. Sign up at <https://render.com> — no credit card needed for the free tier.
+2. **New → Web Service** → connect the public repository `Fall1ar/Omni` → branch `main`.
+3. Runtime: **Docker**. Dockerfile path: `./Dockerfile`, context: `./`.
+4. Health check path: `/health`. Instance type: **Free** (512 MB).
+5. Environment: `DATABASE_URL` = the Neon string from step 1.
+6. **Deploy.** You get `https://<service>.onrender.com`.
+
+The free instance sleeps after 15 minutes without traffic and wakes in about a minute,
+so the first MCP request after a pause is slow. For an always-on instance use a paid
+plan.
+
+Same thing through the API (what the deployment script does):
+
+```bash
+curl -s -X POST https://api.render.com/v1/services \
+  -H "Authorization: Bearer $RENDER_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "type": "web_service",
+    "name": "omni-hub",
+    "ownerId": "<workspace id>",
+    "repo": "https://github.com/Fall1ar/Omni",
+    "branch": "main",
+    "autoDeployTrigger": "commit",
+    "envVars": [{"key": "DATABASE_URL", "value": "postgresql+psycopg://..."}],
+    "serviceDetails": {
+      "plan": "free",
+      "region": "oregon",
+      "healthCheckPath": "/health",
+      "runtime": "docker",
+      "envSpecificDetails": {"dockerfilePath": "./Dockerfile", "dockerContext": "./"}
+    }
+  }'
+```
 
 Check it: `curl https://<domain>/health` → `{"status":"ok"}`, and `/docs` opens the API reference.
 
