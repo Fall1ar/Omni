@@ -28,7 +28,8 @@ from app.models import Collection, Plugin, PluginVersion
 SEARCH_PLUGINS = (
     "Ищет плагины по имени и описанию. Args: query — подстрока для поиска (пусто — все плагины); "
     "plugin_type — service, app, tool или daemon (пусто — любые); "
-    "limit — максимум результатов, от 1 до 100."
+    "limit — максимум результатов, от 1 до 100. "
+    "Возвращает {plugins: [...], count: N} — список карточек и их количество."
 )
 GET_PLUGIN = (
     "Возвращает подробности плагина: описание, автор, лицензию, версии и точки входа. "
@@ -74,8 +75,12 @@ def plugin_payload(plugin: Plugin) -> dict[str, Any]:
     }
 
 
-def search_plugins(query: str = "", plugin_type: str = "", limit: int = 20) -> list[dict[str, Any]]:
-    """Ищет плагины по имени и описанию."""
+def search_plugins(query: str = "", plugin_type: str = "", limit: int = 20) -> dict[str, Any]:
+    """Ищет плагины по имени и описанию.
+
+    Возвращает словарь, а не список: иначе MCP-клиент в текстовом ответе
+    получает только первый элемент списка, а не все результаты.
+    """
     safe_limit = max(1, min(int(limit), 100))
     with SessionLocal() as db:
         statement = select(Plugin).options(selectinload(Plugin.versions)).order_by(Plugin.name)
@@ -86,7 +91,8 @@ def search_plugins(query: str = "", plugin_type: str = "", limit: int = 20) -> l
             )
         if plugin_type:
             statement = statement.where(Plugin.plugin_type == plugin_type)
-        return [plugin_payload(plugin) for plugin in db.scalars(statement.limit(safe_limit)).all()]
+        plugins = [plugin_payload(plugin) for plugin in db.scalars(statement.limit(safe_limit)).all()]
+    return {"plugins": plugins, "count": len(plugins)}
 
 
 def get_plugin(name: str) -> dict[str, Any]:

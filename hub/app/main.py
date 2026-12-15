@@ -47,23 +47,33 @@ def landing() -> HTMLResponse:
     return HTMLResponse(page)
 
 
+def db_session_or_503(db: Annotated[Session, Depends(get_db)]) -> Session:
+    """Отдаёт сессию базы, если база отвечает.
+
+    Пулер Neon и засыпающий инстанс умеют рвать соединения — тогда клиенту
+    честнее получить 503 (попробуй ещё раз), а не 500.
+    """
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail="Database unavailable") from exc
+    return db
+
+
 @router.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
 @router.get("/ready")
-def ready(db: Annotated[Session, Depends(get_db)]) -> dict[str, str]:
-    try:
-        db.execute(text("SELECT 1"))
-    except SQLAlchemyError as exc:
-        raise HTTPException(status_code=503, detail="Database unavailable") from exc
+def ready(db: Annotated[Session, Depends(db_session_or_503)]) -> dict[str, str]:
+    """Готовность сервиса: база отвечает (иначе 503)."""
     return {"status": "ready"}
 
 
 @router.get("/api/stats")
 def get_stats(
-    db: Annotated[Session, Depends(get_db)],
+    db: Annotated[Session, Depends(db_session_or_503)],
 ) -> dict[str, int | dict[str, int]]:
     by_type = {
         plugin_type.value: count
@@ -82,7 +92,7 @@ def get_stats(
 
 @router.get("/api/plugins", response_model=list[PluginOut])
 def list_plugins(
-    db: Annotated[Session, Depends(get_db)],
+    db: Annotated[Session, Depends(db_session_or_503)],
     q: str | None = None,
     plugin_type: Annotated[str | None, Query(alias="type")] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
@@ -101,7 +111,7 @@ def list_plugins(
 
 
 @router.get("/api/plugins/{name}", response_model=PluginOut)
-def get_plugin(name: str, db: Annotated[Session, Depends(get_db)]) -> Plugin:
+def get_plugin(name: str, db: Annotated[Session, Depends(db_session_or_503)]) -> Plugin:
     plugin = db.scalar(
         select(Plugin)
         .options(selectinload(Plugin.versions))
@@ -113,7 +123,7 @@ def get_plugin(name: str, db: Annotated[Session, Depends(get_db)]) -> Plugin:
 
 
 @router.get("/api/plugins/{name}/versions", response_model=list[PluginVersionOut])
-def list_plugin_versions(name: str, db: Annotated[Session, Depends(get_db)]) -> list[PluginVersion]:
+def list_plugin_versions(name: str, db: Annotated[Session, Depends(db_session_or_503)]) -> list[PluginVersion]:
     plugin = db.scalar(select(Plugin.id).where(Plugin.name == name))
     if plugin is None:
         raise HTTPException(status_code=404, detail=f"Плагин '{name}' не найден")
@@ -126,7 +136,7 @@ def list_plugin_versions(name: str, db: Annotated[Session, Depends(get_db)]) -> 
 
 
 @router.get("/api/collections", response_model=list[CollectionOut])
-def list_collections(db: Annotated[Session, Depends(get_db)]) -> list[Collection]:
+def list_collections(db: Annotated[Session, Depends(db_session_or_503)]) -> list[Collection]:
     return list(db.scalars(select(Collection).order_by(Collection.name)).all())
 
 
