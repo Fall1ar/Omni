@@ -163,7 +163,6 @@ def test_import_manifest_missing_field_raises(tmp_path: Path) -> None:
         ({"permissions": [123]}, "permissions.0"),
         ({"auto_start": "yes"}, "auto_start"),
         ({"name": ""}, "name"),
-        ({"unexpected_field": True}, "unexpected_field"),
     ],
 )
 def test_import_manifest_invalid_field_raises(
@@ -210,6 +209,21 @@ def test_manifest_raw_is_kept(db_session: Session, tmp_path: Path) -> None:
     assert version.manifest_raw == expected
 
 
+def test_unknown_manifest_field_is_imported(
+    db_session: Session, tmp_path: Path, client_with_db: TestClient
+) -> None:
+    manifest_path = _write_manifest(tmp_path / "sample_plugin", future_field={"enabled": True})
+    expected = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert import_plugins(db_session, tmp_path) == 1
+    version = db_session.scalar(select(PluginVersion))
+    assert version is not None
+    assert version.manifest_raw == expected
+    assert "future_field" in version.manifest_raw
+    response = client_with_db.get("/api/plugins/sample_plugin/versions")
+    assert response.status_code == 200
+    assert response.json()[0]["manifest_raw"]["future_field"] == {"enabled": True}
+
+
 def test_invalid_limit_returns_422(client_with_db: TestClient) -> None:
     assert client_with_db.get("/api/plugins", params={"limit": 0}).status_code == 422
 
@@ -232,6 +246,20 @@ def test_versions_endpoint_returns_imported_version(
     response = client_with_db.get("/api/plugins/sample_plugin/versions")
     assert response.status_code == 200
     assert response.json()[0]["version"] == "1.0.0"
+
+
+@pytest.mark.parametrize("ui_schema", [[], "dynamic", 42, True, None])
+def test_versions_endpoint_round_trips_non_object_ui_schema(
+    ui_schema: object,
+    client_with_db: TestClient,
+    db_session: Session,
+    tmp_path: Path,
+) -> None:
+    _write_manifest(tmp_path / "sample_plugin", ui_schema=ui_schema)
+    import_plugins(db_session, tmp_path)
+    response = client_with_db.get("/api/plugins/sample_plugin/versions")
+    assert response.status_code == 200
+    assert response.json()[0]["ui_schema"] == ui_schema
 
 
 def test_versions_endpoint_returns_404_for_unknown(client_with_db: TestClient) -> None:
