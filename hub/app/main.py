@@ -5,11 +5,12 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Response
 from fastapi.responses import HTMLResponse
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.db import get_db
 from app.mcp_server import build_server, transport_security
@@ -93,20 +94,33 @@ def get_stats(
 @router.get("/api/plugins", response_model=list[PluginOut])
 def list_plugins(
     db: Annotated[Session, Depends(db_session_or_503)],
+    response: Response,
     q: str | None = None,
     plugin_type: Annotated[str | None, Query(alias="type")] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[Plugin]:
-    statement = select(Plugin).options(selectinload(Plugin.versions))
+    filters: list[ColumnElement[bool]] = []
     if q:
         pattern = f"%{q}%"
-        statement = statement.where(
+        filters.append(
             or_(Plugin.name.ilike(pattern), Plugin.description.ilike(pattern))
         )
     if plugin_type is not None:
-        statement = statement.where(Plugin.plugin_type == plugin_type)
-    statement = statement.order_by(Plugin.name).offset(offset).limit(limit)
+        filters.append(Plugin.plugin_type == plugin_type)
+
+    filter_conditions = tuple(filters)
+    total = db.scalar(select(func.count()).select_from(Plugin).where(*filter_conditions)) or 0
+    response.headers["X-Total-Count"] = str(total)
+
+    statement = (
+        select(Plugin)
+        .options(selectinload(Plugin.versions))
+        .where(*filter_conditions)
+        .order_by(Plugin.name)
+        .offset(offset)
+        .limit(limit)
+    )
     return list(db.scalars(statement).all())
 
 

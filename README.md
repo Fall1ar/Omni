@@ -89,13 +89,15 @@ Interactive API documentation is available at `/docs` and `/redoc`.
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/health` | Liveness check |
-| GET | `/api/plugins` | List/search plugins; filter by `type`, paginate with `limit` and `offset` |
+| GET | `/api/plugins` | List/search plugins; filter by `type`, paginate with `limit` and `offset`; `X-Total-Count` reports the number of matching plugins before pagination |
 | GET | `/api/stats` | Get total plugins, versions, collections, and plugin counts by type |
 | GET | `/api/plugins/{name}` | Plugin details and versions |
 | GET | `/api/plugins/{name}/versions` | Plugin versions |
 | GET | `/api/collections` | Collections |
 
 Plugin records are populated by the importer; write endpoints are not part of this phase.
+The `X-Total-Count` response header adds the matching-plugin total without changing the existing
+JSON-array response body.
 
 ### Public deployment
 

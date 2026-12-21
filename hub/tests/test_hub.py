@@ -77,7 +77,9 @@ def test_ready_database_unavailable(
 
 
 def test_list_plugins_empty(client_with_db: TestClient) -> None:
-    assert client_with_db.get("/api/plugins").json() == []
+    response = client_with_db.get("/api/plugins")
+    assert response.json() == []
+    assert response.headers["X-Total-Count"] == "0"
 
 
 def test_create_and_get_plugin(client_with_db: TestClient, db_session: Session) -> None:
@@ -128,8 +130,55 @@ def test_search_by_description(client_with_db: TestClient, db_session: Session) 
 def test_limit_and_offset(client_with_db: TestClient, db_session: Session) -> None:
     for name in ("charlie", "alpha", "bravo"):
         _create_plugin(db_session, name)
-    response = client_with_db.get("/api/plugins", params={"limit": 1, "offset": 1})
-    assert [plugin["name"] for plugin in response.json()] == ["bravo"]
+
+    first_page = client_with_db.get("/api/plugins", params={"limit": 1, "offset": 0})
+    second_page = client_with_db.get("/api/plugins", params={"limit": 1, "offset": 1})
+    beyond_last_page = client_with_db.get("/api/plugins", params={"limit": 1, "offset": 3})
+
+    assert first_page.headers["X-Total-Count"] == "3"
+    assert second_page.headers["X-Total-Count"] == "3"
+    assert beyond_last_page.headers["X-Total-Count"] == "3"
+    assert [plugin["name"] for plugin in first_page.json()] == ["alpha"]
+    assert [plugin["name"] for plugin in second_page.json()] == ["bravo"]
+    assert beyond_last_page.json() == []
+    assert isinstance(first_page.json(), list)
+    assert set(first_page.json()[0]) == {
+        "id",
+        "name",
+        "display_name",
+        "description",
+        "plugin_type",
+        "author",
+        "homepage",
+        "license",
+        "permissions",
+        "auto_start",
+        "idle_timeout_sec",
+        "created_at",
+        "updated_at",
+        "versions",
+    }
+
+
+def test_list_plugins_total_count_uses_search_and_type_filters(
+    client_with_db: TestClient, db_session: Session
+) -> None:
+    _create_plugin(db_session, "needle_daemon_one", "daemon")
+    _create_plugin(db_session, "needle_daemon_two", "daemon")
+    _create_plugin(db_session, "needle_service", "service")
+    _create_plugin(db_session, "other_daemon", "daemon")
+
+    first_page = client_with_db.get(
+        "/api/plugins", params={"q": "needle", "type": "daemon", "limit": 1}
+    )
+    second_page = client_with_db.get(
+        "/api/plugins", params={"q": "needle", "type": "daemon", "limit": 1, "offset": 1}
+    )
+
+    assert first_page.headers["X-Total-Count"] == "2"
+    assert second_page.headers["X-Total-Count"] == "2"
+    assert [plugin["name"] for plugin in first_page.json()] == ["needle_daemon_one"]
+    assert [plugin["name"] for plugin in second_page.json()] == ["needle_daemon_two"]
 
 
 def test_import_manifest_creates_plugin_and_version(db_session: Session, tmp_path: Path) -> None:
