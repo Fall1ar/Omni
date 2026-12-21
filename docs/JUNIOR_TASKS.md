@@ -3,6 +3,9 @@
 Every task below is a real issue in this repository, split out of the roadmap so that it can be done
 by one person in a reasonable amount of time. Nothing here is busywork: each task makes Omni better.
 
+For the milestone map and longer-range direction, see the [project roadmap](ROADMAP.md). This page keeps
+the task-level descriptions and hints.
+
 - 23 tasks, 8 of them need no code at all - just Markdown and a bit of reading
 - 14 easy, 7 medium, 2 hard - the difficulty is in the label of every issue
 - Every issue has the files to look at, a hint, and a checklist that says when the task is finished
