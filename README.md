@@ -16,10 +16,27 @@ The core app discovers plugins from `plugins/`, starts them as child Python proc
 
 ## Requirements
 
-- Windows
+- Windows or Linux for the desktop build (see platform status below)
 - Node.js 18+
 - Rust stable
 - Python 3.10+ available as `python` in PATH
+
+### Platform status
+
+- **Windows:** the desktop core is the primary target. CI is configured to run
+  `cargo check --all-targets` and the Rust tests on Windows. Plugin processes use the
+  Windows-only `CREATE_NO_WINDOW` flag.
+- **Linux:** CI is configured to check and test the Rust core with the Tauri Linux system dependencies.
+  The Linux desktop runtime and plugin process integration are **not yet confirmed by runtime
+  testing**, so this does not claim a fully working Linux release.
+- **macOS and mobile targets:** not validated by this project CI.
+
+On Linux, install the Tauri prerequisites before building:
+
+```bash
+sudo apt-get install build-essential curl wget file libssl-dev libxdo-dev \
+  libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev
+```
 
 ## Install
 
@@ -51,6 +68,12 @@ Or directly:
 
 ```powershell
 cargo check --manifest-path src-tauri\Cargo.toml
+```
+
+For the same all-targets Rust check used by CI, run from the project root:
+
+```bash
+cargo check --manifest-path src-tauri/Cargo.toml --all-targets
 ```
 
 Do not run plain `cargo check` from the root folder, because `Cargo.toml` is inside `src-tauri/`.
