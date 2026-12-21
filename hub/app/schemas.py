@@ -44,4 +44,5 @@ class CollectionOut(BaseModel):
     name: str
     description: str
     created_at: datetime
+    plugins: list[str]
 

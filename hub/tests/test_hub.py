@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.importer import import_plugins, parse_manifest
-from app.models import Collection, Plugin, PluginType, PluginVersion
+from app.models import Collection, CollectionItem, Plugin, PluginType, PluginVersion
 
 
 def _write_manifest(directory: Path, **overrides: object) -> Path:
@@ -240,6 +240,62 @@ def test_versions_endpoint_returns_404_for_unknown(client_with_db: TestClient) -
 
 def test_collections_endpoint_is_empty(client_with_db: TestClient) -> None:
     assert client_with_db.get("/api/collections").json() == []
+
+
+def test_collections_include_plugins_without_n_plus_one(
+    client_with_db: TestClient, db_session: Session
+) -> None:
+    first_plugin = Plugin(name="first_plugin")
+    second_plugin = Plugin(name="second_plugin")
+    third_plugin = Plugin(name="third_plugin")
+    populated = Collection(
+        name="Alpha",
+        description="Two plugins",
+        items=[
+            CollectionItem(plugin=first_plugin),
+            CollectionItem(plugin=second_plugin),
+        ],
+    )
+    single_plugin = Collection(
+        name="Beta",
+        description="One plugin",
+        items=[CollectionItem(plugin=third_plugin)],
+    )
+    empty = Collection(name="Empty", description="No plugins")
+    db_session.add_all([populated, single_plugin, empty])
+    db_session.commit()
+
+    select_statements: list[str] = []
+
+    def count_selects(
+        _connection: object,
+        _cursor: object,
+        statement: str,
+        _parameters: object,
+        _context: object,
+        _executemany: bool,
+    ) -> None:
+        if statement.lstrip().upper().startswith("SELECT"):
+            select_statements.append(statement)
+
+    bind = db_session.get_bind()
+    event.listen(bind, "before_cursor_execute", count_selects)
+    try:
+        response = client_with_db.get("/api/collections")
+    finally:
+        event.remove(bind, "before_cursor_execute", count_selects)
+
+    assert response.status_code == 200
+    collections = response.json()
+    assert [collection["name"] for collection in collections] == ["Alpha", "Beta", "Empty"]
+    assert set(collections[0]) == {"id", "name", "description", "created_at", "plugins"}
+    assert collections[0]["id"] == populated.id
+    assert collections[0]["description"] == "Two plugins"
+    assert set(collections[0]["plugins"]) == {"first_plugin", "second_plugin"}
+    assert collections[1]["plugins"] == ["third_plugin"]
+    assert collections[2]["plugins"] == []
+    assert all("created_at" in collection for collection in collections)
+    assert len(select_statements) == 4
 
 
 def test_stats_empty(client_with_db: TestClient) -> None:
