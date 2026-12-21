@@ -2,6 +2,7 @@
 
 import json
 import re
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -45,6 +46,42 @@ def _create_plugin(db_session: Session, name: str, plugin_type: str = "service")
             auto_start=False,
             idle_timeout_sec=300,
         )
+    )
+    db_session.commit()
+
+
+def _create_sort_test_plugins(db_session: Session) -> None:
+    db_session.add_all(
+        [
+            Plugin(
+                name="zebra_tool",
+                display_name="Alpha display",
+                description="Match this plugin",
+                plugin_type="app",
+                created_at=datetime(2024, 1, 3, tzinfo=UTC),
+            ),
+            Plugin(
+                name="bravo_tool",
+                display_name="Charlie display",
+                description="Match this plugin",
+                plugin_type="app",
+                created_at=datetime(2024, 1, 1, tzinfo=UTC),
+            ),
+            Plugin(
+                name="alpha_tool",
+                display_name="Bravo display",
+                description="Other description",
+                plugin_type="app",
+                created_at=datetime(2024, 1, 2, tzinfo=UTC),
+            ),
+            Plugin(
+                name="delta_tool",
+                display_name="Delta display",
+                description="Match this plugin",
+                plugin_type="service",
+                created_at=datetime(2024, 1, 4, tzinfo=UTC),
+            ),
+        ]
     )
     db_session.commit()
 
@@ -130,6 +167,50 @@ def test_limit_and_offset(client_with_db: TestClient, db_session: Session) -> No
         _create_plugin(db_session, name)
     response = client_with_db.get("/api/plugins", params={"limit": 1, "offset": 1})
     assert [plugin["name"] for plugin in response.json()] == ["bravo"]
+
+
+@pytest.mark.parametrize(
+    ("sort", "expected_names"),
+    [
+        ("name", ["alpha_tool", "bravo_tool", "delta_tool", "zebra_tool"]),
+        (None, ["alpha_tool", "bravo_tool", "delta_tool", "zebra_tool"]),
+        ("display_name", ["zebra_tool", "alpha_tool", "bravo_tool", "delta_tool"]),
+        ("created_at", ["bravo_tool", "alpha_tool", "zebra_tool", "delta_tool"]),
+    ],
+)
+def test_list_plugins_sorting(
+    client_with_db: TestClient,
+    db_session: Session,
+    sort: str | None,
+    expected_names: list[str],
+) -> None:
+    _create_sort_test_plugins(db_session)
+
+    params = {} if sort is None else {"sort": sort}
+    response = client_with_db.get("/api/plugins", params=params)
+
+    assert response.status_code == 200
+    assert [plugin["name"] for plugin in response.json()] == expected_names
+
+
+def test_list_plugins_invalid_sort_returns_422(client_with_db: TestClient) -> None:
+    response = client_with_db.get("/api/plugins", params={"sort": "updated_at"})
+
+    assert response.status_code == 422
+
+
+def test_list_plugins_sort_with_filters_and_pagination(
+    client_with_db: TestClient, db_session: Session
+) -> None:
+    _create_sort_test_plugins(db_session)
+
+    response = client_with_db.get(
+        "/api/plugins",
+        params={"sort": "display_name", "q": "MATCH", "type": "app", "limit": 1, "offset": 1},
+    )
+
+    assert response.status_code == 200
+    assert [plugin["name"] for plugin in response.json()] == ["bravo_tool"]
 
 
 def test_import_manifest_creates_plugin_and_version(db_session: Session, tmp_path: Path) -> None:

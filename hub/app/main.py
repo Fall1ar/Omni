@@ -3,7 +3,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
@@ -95,6 +95,7 @@ def list_plugins(
     db: Annotated[Session, Depends(db_session_or_503)],
     q: str | None = None,
     plugin_type: Annotated[str | None, Query(alias="type")] = None,
+    sort: Literal["name", "display_name", "created_at"] = "name",
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[Plugin]:
@@ -106,7 +107,12 @@ def list_plugins(
         )
     if plugin_type is not None:
         statement = statement.where(Plugin.plugin_type == plugin_type)
-    statement = statement.order_by(Plugin.name).offset(offset).limit(limit)
+    sort_column = {
+        "name": Plugin.name,
+        "display_name": Plugin.display_name,
+        "created_at": Plugin.created_at,
+    }[sort]
+    statement = statement.order_by(sort_column).offset(offset).limit(limit)
     return list(db.scalars(statement).all())
 
 
