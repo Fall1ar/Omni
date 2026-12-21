@@ -211,6 +211,37 @@ body[data-theme="workbench"] .tab-btn__close {
     padding: 0 4px;
 }
 
+body[data-theme="workbench"] .workbench-tab {
+    display: flex;
+    align-items: stretch;
+}
+
+body[data-theme="workbench"] .workbench-tab > .tab-btn {
+    flex: 1 1 auto;
+}
+
+body[data-theme="workbench"] .workbench-tab__close {
+    display: grid;
+    min-width: 28px;
+    flex: 0 0 auto;
+    place-items: center;
+    margin: 0 0 0 -5px;
+    padding: 0 6px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    opacity: 0.7;
+}
+
+body[data-theme="workbench"] .workbench-tab__close:hover,
+body[data-theme="workbench"] .workbench-tab__close:focus-visible {
+    background: var(--bg-surface-hover);
+    opacity: 1;
+}
+
 body[data-theme="workbench"] .workspace {
     gap: 14px;
 }
