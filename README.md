@@ -169,6 +169,8 @@ if __name__ == "__main__":
     Plugin().run()
 ```
 
+For a complete walkthrough with a runnable form-based example and test request, see [Create your first Omni plugin](docs/PLUGIN_GUIDE.md).
+
 ## Runtime Notes
 
 - Generated folders such as `node_modules/`, `src-tauri/target/`, `__pycache__/`, plugin `downloads/`, and plugin `data/` are ignored by git.
