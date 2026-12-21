@@ -5,7 +5,7 @@ mod ipc;
 mod plugin_manager;
 mod template;
 
-use plugin_manager::{PluginEvent, PluginInfo, PluginManager, SharedPluginManager};
+use plugin_manager::{PluginEvent, PluginInfo, PluginManager, PluginManifest, SharedPluginManager};
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::{Emitter, Manager};
@@ -63,7 +63,19 @@ async fn create_collection(name: String, manager: tauri::State<'_, SharedPluginM
 }
 
 #[tauri::command]
-async fn import_plugin(source: String, collection: Option<String>, manager: tauri::State<'_, SharedPluginManager>) -> Result<(), String> {
+async fn preview_plugin_manifest(
+    source: String,
+    manager: tauri::State<'_, SharedPluginManager>,
+) -> Result<PluginManifest, String> {
+    manager.lock().await.preview_plugin_manifest(&source)
+}
+
+#[tauri::command]
+async fn import_plugin(
+    source: String,
+    collection: Option<String>,
+    manager: tauri::State<'_, SharedPluginManager>,
+) -> Result<(), String> {
     manager.lock().await.import_plugin(source, collection)
 }
 
@@ -151,6 +163,7 @@ pub fn run() {
             send_to_plugin,
             list_collections,
             create_collection,
+            preview_plugin_manifest,
             import_plugin,
             export_plugin,
             create_plugin_template,

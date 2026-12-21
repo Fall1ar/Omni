@@ -40,3 +40,8 @@ Keep generated files inside ignored folders such as:
 ## Import and Export
 
 Use Plugin Hub in the Omni UI to import plugin folders, export installed plugins, create collections, or download the plugin template archive.
+
+Before importing, Omni displays the permissions declared in the plugin manifest and asks for
+confirmation. Missing or empty permissions are shown as no declared permissions. This review is
+informational only; Omni does not enforce the declared permissions. The source folder may change
+between preview and copy, so keep it unchanged while importing.
