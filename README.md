@@ -93,6 +93,7 @@ Interactive API documentation is available at `/docs` and `/redoc`.
 | GET | `/api/stats` | Get total plugins, versions, collections, and plugin counts by type |
 | GET | `/api/plugins/{name}` | Plugin details and versions |
 | GET | `/api/plugins/{name}/versions` | Plugin versions |
+| GET | `/api/plugins/{name}/versions/{version}` | Specific plugin version |
 | GET | `/api/collections` | Collections |
 
 Plugin records are populated by the importer; write endpoints are not part of this phase.

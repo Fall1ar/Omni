@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.importer import import_plugins, parse_manifest
 from app.models import Collection, Plugin, PluginType, PluginVersion
+from app.schemas import PluginVersionOut
 
 
 def _write_manifest(directory: Path, **overrides: object) -> Path:
@@ -236,6 +237,72 @@ def test_versions_endpoint_returns_imported_version(
 
 def test_versions_endpoint_returns_404_for_unknown(client_with_db: TestClient) -> None:
     assert client_with_db.get("/api/plugins/unknown/versions").status_code == 404
+
+
+def test_get_plugin_version_returns_exact_plugin_and_version(
+    client_with_db: TestClient, db_session: Session, tmp_path: Path
+) -> None:
+    manifests = (
+        ("set_alpha_v1", "alpha_plugin", "1.0.0"),
+        ("set_alpha_v2", "alpha_plugin", "2.0.0"),
+        ("set_beta_v1", "beta_plugin", "1.0.0"),
+        ("set_beta_v2", "beta_plugin", "2.0.0"),
+    )
+    for directory, name, version in manifests:
+        _write_manifest(
+            tmp_path / directory / name,
+            name=name,
+            version=version,
+            entrypoint=f"{name}_{version}.py",
+        )
+    assert import_plugins(db_session, tmp_path) == 4
+
+    expected = db_session.scalar(
+        select(PluginVersion)
+        .join(Plugin)
+        .where(Plugin.name == "alpha_plugin", PluginVersion.version == "2.0.0")
+    )
+    assert expected is not None
+    expected_beta = db_session.scalar(
+        select(PluginVersion)
+        .join(Plugin)
+        .where(Plugin.name == "beta_plugin", PluginVersion.version == "2.0.0")
+    )
+    assert expected_beta is not None
+
+    response = client_with_db.get("/api/plugins/alpha_plugin/versions/2.0.0")
+
+    assert response.status_code == 200
+    assert response.json() == PluginVersionOut.model_validate(expected).model_dump(mode="json")
+
+    beta_response = client_with_db.get("/api/plugins/beta_plugin/versions/2.0.0")
+
+    assert beta_response.status_code == 200
+    assert beta_response.json() == PluginVersionOut.model_validate(expected_beta).model_dump(
+        mode="json"
+    )
+
+
+def test_get_plugin_version_returns_404_for_unknown_plugin(
+    client_with_db: TestClient,
+) -> None:
+    response = client_with_db.get("/api/plugins/unknown/versions/1.0.0")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Плагин 'unknown' не найден"}
+
+
+def test_get_plugin_version_returns_404_for_unknown_version(
+    client_with_db: TestClient, db_session: Session
+) -> None:
+    _create_plugin(db_session, "sample_plugin")
+
+    response = client_with_db.get("/api/plugins/sample_plugin/versions/9.9.9")
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "detail": "Версия '9.9.9' плагина 'sample_plugin' не найдена"
+    }
 
 
 def test_collections_endpoint_is_empty(client_with_db: TestClient) -> None:

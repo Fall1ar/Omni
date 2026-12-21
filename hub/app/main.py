@@ -135,6 +135,27 @@ def list_plugin_versions(name: str, db: Annotated[Session, Depends(db_session_or
     return list(db.scalars(statement).all())
 
 
+@router.get("/api/plugins/{name}/versions/{version}", response_model=PluginVersionOut)
+def get_plugin_version(
+    name: str, version: str, db: Annotated[Session, Depends(db_session_or_503)]
+) -> PluginVersion:
+    plugin_id = db.scalar(select(Plugin.id).where(Plugin.name == name))
+    if plugin_id is None:
+        raise HTTPException(status_code=404, detail=f"Плагин '{name}' не найден")
+
+    plugin_version = db.scalar(
+        select(PluginVersion).where(
+            PluginVersion.plugin_id == plugin_id,
+            PluginVersion.version == version,
+        )
+    )
+    if plugin_version is None:
+        raise HTTPException(
+            status_code=404, detail=f"Версия '{version}' плагина '{name}' не найдена"
+        )
+    return plugin_version
+
+
 @router.get("/api/collections", response_model=list[CollectionOut])
 def list_collections(db: Annotated[Session, Depends(db_session_or_503)]) -> list[Collection]:
     return list(db.scalars(select(Collection).order_by(Collection.name)).all())
