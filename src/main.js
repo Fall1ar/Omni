@@ -2,6 +2,7 @@ import { classicLayout, themeDefinition as classicTheme } from "./themes/classic
 import { workbenchLayout, themeDefinition as workbenchTheme, bindWorkbenchActions, updateWorkbenchNavigation } from "./themes/workbench/layout.js";
 import { studioLayout, themeDefinition as studioTheme, bindStudioActions, updateStudioNavigation as updateStudioLayoutNavigation, renderStudioHome as renderStudioLayoutHome } from "./themes/studio/layout.js";
 import { themeColorKeys as THEME_COLOR_KEYS } from "./themes/theme-schema.js";
+import { confirmPluginImport, showPluginPermissionConfirmation } from "./plugin-import.js";
 
 // main.js — shared application logic for Omni Plugin Manager
 
@@ -1523,7 +1524,25 @@ async function openPluginHub() {
         const source = hub.querySelector("[data-hub-path]").value.trim();
         const collection = hub.querySelector("[data-hub-collection]").value || null;
         if (!source) return Omni.toast.warning("Enter a plugin folder path");
-        try { await invoke("import_plugin", { source, collection }); closeHub(); await refreshPlugins(); Omni.toast.success("Plugin imported"); } catch (err) { Omni.toast.error(String(err)); }
+        const importButton = hub.querySelector("[data-hub-import]");
+        importButton.disabled = true;
+        try {
+            const imported = await confirmPluginImport({
+                source,
+                collection,
+                previewManifest: source => invoke("preview_plugin_manifest", { source }),
+                confirmManifest: showPluginPermissionConfirmation,
+                importPlugin: (source, collection) => invoke("import_plugin", { source, collection })
+            });
+            if (!imported) return;
+            closeHub();
+            await refreshPlugins();
+            Omni.toast.success("Plugin imported");
+        } catch (err) {
+            Omni.toast.error(String(err));
+        } finally {
+            if (hub.isConnected) importButton.disabled = false;
+        }
     });
     if (workbenchDialog) hub.querySelector("[data-hub-search]").focus();
 }
