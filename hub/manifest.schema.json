@@ -5,7 +5,7 @@
   "description": "Schema for Omni plugin manifest.json files.",
   "type": "object",
   "required": ["name", "version", "entrypoint"],
-  "additionalProperties": false,
+  "additionalProperties": true,
   "properties": {
     "name": {
       "type": "string",
@@ -63,8 +63,6 @@
       "type": "integer",
       "minimum": 0
     },
-    "ui_schema": {
-      "type": ["object", "null"]
-    }
+    "ui_schema": true
   }
 }
