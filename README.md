@@ -203,6 +203,8 @@ if __name__ == "__main__":
     Plugin().run()
 ```
 
+For a complete walkthrough with a runnable form-based example and test request, see [Create your first Omni plugin](docs/PLUGIN_GUIDE.md).
+
 ## Desktop plugin version API
 
 The Tauri `plugin_version` command returns the `version` from a plugin's `manifest.json` by its exact
