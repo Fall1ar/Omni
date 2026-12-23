@@ -123,7 +123,7 @@ Interactive API documentation is available at `/docs` and `/redoc`.
 | GET | `/api/plugins/{name}/versions` | Plugin versions |
 | GET | `/api/plugins/{name}/versions/{version}` | Specific plugin version |
 | GET | `/api/plugins/{name}/download` | Download the last-added stored manifest as a metadata-only ZIP |
-| GET | `/api/collections` | Collections |
+| GET | `/api/collections` | Collections with their plugin names |
 
 Plugin records are populated by the importer; write endpoints are not part of this phase. The download
 archive contains only `manifest.json`, because the read-only Hub stores manifests and metadata rather than

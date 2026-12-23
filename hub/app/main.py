@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_db
 from app.mcp_server import build_server, transport_security
-from app.models import Collection, Plugin, PluginVersion
+from app.models import Collection, CollectionItem, Plugin, PluginVersion
 from app.schemas import CollectionOut, PluginOut, PluginVersionOut
 
 router = APIRouter()
@@ -209,8 +209,24 @@ def download_plugin(
 
 
 @router.get("/api/collections", response_model=list[CollectionOut])
-def list_collections(db: Annotated[Session, Depends(db_session_or_503)]) -> list[Collection]:
-    return list(db.scalars(select(Collection).order_by(Collection.name)).all())
+def list_collections(
+    db: Annotated[Session, Depends(db_session_or_503)],
+) -> list[CollectionOut]:
+    collections = db.scalars(
+        select(Collection)
+        .options(selectinload(Collection.items).selectinload(CollectionItem.plugin))
+        .order_by(Collection.name)
+    ).all()
+    return [
+        CollectionOut(
+            id=collection.id,
+            name=collection.name,
+            description=collection.description,
+            created_at=collection.created_at,
+            plugins=[item.plugin.name for item in collection.items],
+        )
+        for collection in collections
+    ]
 
 
 def create_app() -> FastAPI:
