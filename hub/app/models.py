@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Any
 
 from sqlalchemy import (
     JSON,
@@ -75,8 +76,10 @@ class PluginVersion(Base):
     version: Mapped[str] = mapped_column(String(100), nullable=False)
     entrypoint: Mapped[str] = mapped_column(String(1024), nullable=False)
     python: Mapped[str] = mapped_column(String(255), default="", nullable=False)
-    ui_schema: Mapped[dict | list | str | int | float | bool | None] = mapped_column(JSON)
-    manifest_raw: Mapped[dict] = mapped_column(JSON, nullable=False)
+    ui_schema: Mapped[dict[str, Any] | list[Any] | str | int | float | bool | None] = mapped_column(
+        JSON
+    )
+    manifest_raw: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     plugin: Mapped[Plugin] = relationship(back_populates="versions")
