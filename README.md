@@ -224,6 +224,7 @@ const version = await invoke("plugin_version", { name: "my_plugin" });
 Omni is open to first-time contributors. The repository keeps a list of small, real tasks that anyone
 can pick up - including people who have never opened a pull request before.
 
+- [Project roadmap](docs/ROADMAP.md) - milestone scope, completion criteria, and what may come next.
 - [Tasks for new contributors](docs/JUNIOR_TASKS.md) - 23 tasks, from a glossary to a new API endpoint.
 - [Contributing guide](CONTRIBUTING.md) - the whole flow: local setup, branch, pull request, review.
 - [Project glossary](docs/GLOSSARY.md) - plain-language definitions of the terms used across Omni.
