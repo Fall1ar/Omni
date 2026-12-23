@@ -117,7 +117,7 @@ Interactive API documentation is available at `/docs` and `/redoc`.
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/health` | Liveness check |
-| GET | `/api/plugins` | List/search plugins; filter by `type`, paginate with `limit` and `offset`; `X-Total-Count` reports the number of matching plugins before pagination |
+| GET | `/api/plugins` | List/search plugins; filter by `type`, sort by `name` (default), `display_name`, or `created_at`; paginate with `limit` and `offset`; `X-Total-Count` reports the matching total before pagination |
 | GET | `/api/stats` | Get total plugins, versions, collections, and plugin counts by type |
 | GET | `/api/plugins/{name}` | Plugin details and versions |
 | GET | `/api/plugins/{name}/versions` | Plugin versions |
