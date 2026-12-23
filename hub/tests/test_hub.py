@@ -4,6 +4,7 @@ import json
 import re
 from io import BytesIO
 from pathlib import Path
+from typing import Self
 from urllib.parse import quote
 from zipfile import ZipFile
 
@@ -457,3 +458,276 @@ def test_import_unknown_type(db_session: Session, tmp_path: Path) -> None:
     _write_manifest(tmp_path / "broken", type="worker")
     with pytest.raises(ValueError, match=r"manifest\.json.*'type'.*'worker'.*'service'"):
         import_plugins(db_session, tmp_path)
+
+
+class _FakeDownloadResponse:
+    def __init__(
+        self,
+        payload: bytes,
+        *,
+        content_length: str | None = None,
+        final_url: str = "https://example.test/manifest.json",
+    ) -> None:
+        self.payload = payload
+        self.headers: dict[str, str] = {}
+        if content_length is not None:
+            self.headers["Content-Length"] = content_length
+        self.final_url = final_url
+        self.read_limit: int | None = None
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        return None
+
+    def geturl(self) -> str:
+        return self.final_url
+
+    def read(self, limit: int) -> bytes:
+        self.read_limit = limit
+        return self.payload[:limit]
+
+
+def test_import_manifest_from_url_is_bounded_and_idempotent(
+    db_session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app import importer
+
+    payload = _write_manifest(tmp_path / "remote_plugin").read_bytes()
+    response = _FakeDownloadResponse(payload, content_length=str(len(payload)))
+    requested: list[tuple[str, float]] = []
+
+    def fake_open(url: str, timeout: float) -> _FakeDownloadResponse:
+        requested.append((url, timeout))
+        return response
+
+    monkeypatch.setattr(importer, "_open_manifest_url", fake_open)
+
+    assert importer.import_manifest_url(db_session, "https://example.test/manifest.json") == 1
+    assert importer.import_manifest_url(db_session, "https://example.test/manifest.json") == 0
+    plugin = db_session.scalar(select(Plugin).where(Plugin.name == "sample_plugin"))
+    assert plugin is not None
+    assert len(plugin.versions) == 1
+    assert requested == [
+        ("https://example.test/manifest.json", importer.DEFAULT_REQUEST_TIMEOUT_SECONDS),
+        ("https://example.test/manifest.json", importer.DEFAULT_REQUEST_TIMEOUT_SECONDS),
+    ]
+    assert response.read_limit == importer.DEFAULT_MAX_MANIFEST_BYTES + 1
+
+
+@pytest.mark.parametrize(
+    ("url", "message"),
+    [
+        ("file:///tmp/manifest.json", "должен использовать"),
+        ("ftp://example.test/manifest.json", "должен использовать"),
+        ("https://user:password@example.test/manifest.json", "логин или пароль"),
+        ("https:///manifest.json", "должен использовать"),
+    ],
+)
+def test_manifest_url_rejects_unsafe_schemes_and_credentials(
+    url: str, message: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app import importer
+
+    def fail_if_opened(_url: str, _timeout: float) -> _FakeDownloadResponse:
+        pytest.fail("Invalid URL must be rejected before any network request")
+
+    monkeypatch.setattr(importer, "_open_manifest_url", fail_if_opened)
+    with pytest.raises(ValueError, match=message):
+        importer._download_manifest(url)
+
+
+def test_download_manifest_rejects_oversized_content_length(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app import importer
+
+    response = _FakeDownloadResponse(b"too large", content_length="9")
+    monkeypatch.setattr(importer, "_open_manifest_url", lambda _url, _timeout: response)
+
+    with pytest.raises(ValueError, match="превышает лимит 8 байт"):
+        importer._download_manifest("https://example.test/manifest.json", max_bytes=8)
+    assert response.read_limit is None
+
+
+def test_download_manifest_enforces_limit_without_content_length(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app import importer
+
+    response = _FakeDownloadResponse(b"a" * 20)
+    monkeypatch.setattr(importer, "_open_manifest_url", lambda _url, _timeout: response)
+
+    with pytest.raises(ValueError, match="превышает лимит 8 байт"):
+        importer._download_manifest("https://example.test/manifest.json", max_bytes=8)
+    assert response.read_limit == 9
+
+
+def test_download_manifest_rejects_redirect_to_non_http_url(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app import importer
+
+    response = _FakeDownloadResponse(b"{}", final_url="file:///etc/passwd")
+    monkeypatch.setattr(importer, "_open_manifest_url", lambda _url, _timeout: response)
+
+    with pytest.raises(ValueError, match="должен использовать"):
+        importer._download_manifest("https://example.test/manifest.json")
+    assert response.read_limit is None
+
+
+def test_download_manifest_wraps_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app import importer
+
+    def timeout(_url: str, _timeout: float) -> _FakeDownloadResponse:
+        raise TimeoutError("request timed out")
+
+    monkeypatch.setattr(importer, "_open_manifest_url", timeout)
+    with pytest.raises(ValueError, match="Не удалось скачать manifest: request timed out"):
+        importer._download_manifest("https://example.test/manifest.json")
+
+
+def test_importer_cli_keeps_plugins_dir_flag(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sys
+
+    from app import importer
+
+    class _SessionContext:
+        def __enter__(self) -> object:
+            return object()
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+    imported_paths: list[Path] = []
+    monkeypatch.setattr(sys, "argv", ["app.importer", "--plugins-dir", str(tmp_path)])
+    monkeypatch.setattr(importer, "SessionLocal", _SessionContext)
+    monkeypatch.setattr(
+        importer,
+        "import_plugins",
+        lambda _db, plugins_dir: imported_paths.append(plugins_dir) or 1,
+    )
+
+    importer.main()
+
+    assert imported_paths == [tmp_path]
+
+
+
+def test_download_manifest_enforces_limit_with_false_content_length(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app import importer
+
+    response = _FakeDownloadResponse(b"a" * 20, content_length="1")
+    monkeypatch.setattr(importer, "_open_manifest_url", lambda _url, _timeout: response)
+
+    with pytest.raises(ValueError, match="превышает лимит 8 байт"):
+        importer._download_manifest("https://example.test/manifest.json", max_bytes=8)
+    assert response.read_limit == 9
+
+
+def test_redirect_handler_refuses_redirects() -> None:
+    from urllib.request import Request
+
+    from app import importer
+
+    handler = importer._NoRedirectHandler()
+    request = Request("https://example.test/manifest.json")
+
+    assert handler.redirect_request(
+        request,
+        None,
+        302,
+        "Found",
+        {},
+        "https://other.test/manifest.json",
+    ) is None
+
+
+def test_importer_cli_rejects_both_sources(monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+
+    from app import importer
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "app.importer",
+            "--plugins-dir",
+            "plugins",
+            "--manifest-url",
+            "https://example.test/manifest.json",
+        ],
+    )
+
+    with pytest.raises(SystemExit) as error:
+        importer.main()
+    assert error.value.code == 2
+
+
+def test_open_manifest_url_wires_timeout_headers_and_redirect_policy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from urllib.error import HTTPError
+    from urllib.request import Request
+
+    from app import importer
+
+    url = "https://example.test/manifest.json"
+    calls: list[tuple[str, float]] = []
+    built_handlers: list[tuple[object, ...]] = []
+
+    class _FakeOpener:
+        def open(self, request: Request, timeout: float) -> _FakeDownloadResponse:
+            calls.append((request.full_url, timeout))
+            assert request.get_header("Accept") == "application/json"
+            handler_type = built_handlers[0][0]
+            assert handler_type is importer._NoRedirectHandler
+            handler = handler_type()
+            assert handler.redirect_request(
+                request,
+                None,
+                302,
+                "Found",
+                {},
+                "https://other.test/manifest.json",
+            ) is None
+            raise HTTPError(request.full_url, 302, "Found", {}, None)
+
+    def fake_build_opener(*handlers: object) -> _FakeOpener:
+        built_handlers.append(handlers)
+        return _FakeOpener()
+
+    monkeypatch.setattr(importer, "build_opener", fake_build_opener)
+
+    with pytest.raises(ValueError, match="HTTP Error 302"):
+        importer._download_manifest(url, timeout=2.5)
+
+    assert built_handlers == [(importer._NoRedirectHandler,)]
+    assert calls == [(url, 2.5)]
+
+
+def test_importer_cli_rejects_empty_manifest_url(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+
+    from app import importer
+
+    class _SessionContext:
+        def __enter__(self) -> object:
+            return object()
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+    monkeypatch.setattr(sys, "argv", ["app.importer", "--manifest-url", ""])
+    monkeypatch.setattr(importer, "SessionLocal", _SessionContext)
+
+    with pytest.raises(ValueError, match="должен использовать"):
+        importer.main()

@@ -31,9 +31,17 @@ alembic -c hub/alembic.ini upgrade head
 # 3. Import plugin metadata into the database
 python -m app.importer --plugins-dir plugins
 
+# Or import metadata for one plugin from a direct HTTP(S) manifest URL
+python -m app.importer --manifest-url https://example.org/plugins/example/manifest.json
+
 # 4. Start the development server
 uvicorn app.main:app --app-dir hub --reload
 ```
+
+`--plugins-dir` keeps its existing behavior. `--manifest-url` accepts one UTF-8 JSON manifest over HTTP(S),
+uses a 10-second request timeout, and limits the response to 1 MiB. Redirects are rejected; use the final
+manifest URL. URL import stores metadata only: it does not download or extract plugin ZIP packages, and it
+does not write the response to disk.
 
 Verify the server is up:
 
