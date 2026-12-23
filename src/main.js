@@ -56,11 +56,131 @@ let activeTheme = null;
 let customThemes = [];
 let customThemeSequence = 0;
 let previousThemeFocus = null;
+let previousThemeLayout = null;
 const scriptRunnerRequests = new Map();
 const scriptRunnerEarlyResults = new Map();
 
 const THEME_STORAGE_KEY = "omni.theme-settings.v1";
 const BUILT_IN_THEMES = [classicTheme, workbenchTheme, studioTheme];
+
+function keepFocusWithin(event, container) {
+    if (event.key !== "Tab") return;
+
+    const focusable = [...container.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )].filter(element => !element.closest("[hidden]"));
+    if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+    }
+
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !container.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !container.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+    }
+}
+
+function updateWorkbenchAccessibility() {
+    const workbench = activeTheme?.layout === "workbench";
+    const setAttribute = (element, name, value) => {
+        if (!element) return;
+        if (workbench) element.setAttribute(name, value);
+        else element.removeAttribute(name);
+    };
+
+    pluginListEl.querySelectorAll("[data-action]").forEach(button => {
+        const name = button.closest(".plugin-card")?.querySelector(".plugin-card__name")?.textContent || button.dataset.name;
+        setAttribute(button, "aria-label", `${button.dataset.action === "stop" ? "Stop" : "Start"} ${name}`);
+    });
+
+    document.querySelectorAll(".plugin-card__icon, .tm-plugin__icon").forEach(icon => {
+        setAttribute(icon, "aria-hidden", "true");
+    });
+
+    document.querySelectorAll("[data-runner-path]").forEach(input => setAttribute(input, "aria-label", "Script path"));
+    document.querySelectorAll("[data-runner-input]").forEach(input => setAttribute(input, "aria-label", "Input to the running script"));
+
+    const mangaSearch = document.getElementById("manga-search-input");
+    setAttribute(mangaSearch, "aria-label", "Название манги");
+    document.querySelectorAll(".mode-btn").forEach(button => {
+        const isPageMode = button.dataset.mode === "page";
+        setAttribute(button, "aria-label", isPageMode ? "Постраничный режим" : "Webtoon (вертикальный скролл)");
+        setAttribute(button, "aria-pressed", String(button.classList.contains("mode-btn--active")));
+    });
+    setAttribute(document.getElementById("zoom-out-btn"), "aria-label", "Уменьшить масштаб");
+    setAttribute(document.getElementById("zoom-in-btn"), "aria-label", "Увеличить масштаб");
+    setAttribute(document.getElementById("zoom-slider"), "aria-label", "Масштаб страниц");
+    document.querySelectorAll(".manga-card").forEach(card => {
+        setAttribute(card, "role", "button");
+        if (workbench) card.tabIndex = 0;
+        else card.removeAttribute("tabindex");
+        const title = card.querySelector(".manga-card__title")?.textContent || "";
+        const chapters = card.querySelector(".manga-card__chapters")?.textContent || "";
+        setAttribute(card, "aria-label", `${title}, ${chapters}`);
+    });
+    document.querySelectorAll(".manga-page").forEach(page => {
+        setAttribute(page, "role", "group");
+        if (workbench) page.tabIndex = 0;
+        else page.removeAttribute("tabindex");
+        const pageInfo = page.closest(".manga-reader")?.querySelector("#page-info")?.textContent || "";
+        setAttribute(page, "aria-label", `${pageInfo}. Используйте стрелки влево и вправо для навигации.`);
+    });
+    const webtoonContainer = document.querySelector(".manga-reader__container--webtoon");
+    setAttribute(webtoonContainer, "role", "region");
+    setAttribute(webtoonContainer, "aria-label", "Манга, вертикальная прокрутка");
+    if (workbench && webtoonContainer) webtoonContainer.tabIndex = 0;
+    else webtoonContainer?.removeAttribute("tabindex");
+
+    document.querySelectorAll("[data-tm-window]").forEach(windowEl => {
+        const title = windowEl.querySelector("#tm-title") || windowEl.querySelector(".tm-titlebar h2");
+        if (workbench) {
+            if (title) title.id = "tm-title";
+            windowEl.setAttribute("aria-labelledby", "tm-title");
+        } else {
+            windowEl.removeAttribute("aria-labelledby");
+            if (title) title.removeAttribute("id");
+        }
+        setAttribute(windowEl.querySelector("[data-tm-refresh]"), "aria-label", "Refresh plugins");
+        setAttribute(windowEl.querySelector("[data-tm-close]"), "aria-label", "Close Task Manager");
+        setAttribute(windowEl.querySelector("[data-tm-search]"), "aria-label", "Search processes");
+        setAttribute(windowEl.querySelector("[data-tm-sort]"), "aria-label", "Sort processes");
+        setAttribute(windowEl.querySelector(".tm-table"), "aria-label", "Plugin process details");
+        windowEl.querySelectorAll("[data-tm-action]").forEach(button => {
+            const name = button.closest("tr")?.querySelector(".tm-plugin__name")?.textContent || button.dataset.tmName;
+            setAttribute(button, "aria-label", `${button.textContent.trim()} ${name}`);
+        });
+    });
+
+    const hub = document.querySelector(".plugin-hub");
+    if (hub) {
+        const title = hub.querySelector("#plugin-hub-title") || hub.querySelector("h2");
+        if (workbench) {
+            if (title) title.id = "plugin-hub-title";
+            hub.setAttribute("role", "dialog");
+            hub.setAttribute("aria-modal", "true");
+            hub.setAttribute("aria-labelledby", "plugin-hub-title");
+        } else {
+            hub.removeAttribute("role");
+            hub.removeAttribute("aria-modal");
+            hub.removeAttribute("aria-labelledby");
+            if (title) title.removeAttribute("id");
+        }
+        setAttribute(hub.querySelector("[data-hub-close]"), "aria-label", "Close Plugin Hub");
+        setAttribute(hub.querySelector("[data-hub-search]"), "aria-label", "Search installed plugins");
+        setAttribute(hub.querySelector("[data-hub-path]"), "aria-label", "Plugin folder path");
+        setAttribute(hub.querySelector("[data-hub-collection]"), "aria-label", "Plugin collection");
+        hub.querySelectorAll(".hub-card__top > span:first-child").forEach(icon => setAttribute(icon, "aria-hidden", "true"));
+        hub.querySelectorAll("[data-hub-export]").forEach(button => {
+            const name = button.closest(".hub-card")?.querySelector("h3")?.textContent || button.dataset.hubExport;
+            setAttribute(button, "aria-label", `Export ${name}`);
+        });
+    }
+}
 
 function normalizeThemeDefinition(candidate) {
     if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
@@ -166,6 +286,7 @@ function applyTheme(theme, { persist = true, notify = false } = {}) {
         currentTab
     });
 
+    updateWorkbenchAccessibility();
     if (notify) Omni.toast.success(`Тема «${theme.name}» применена`);
 }
 
@@ -285,6 +406,7 @@ function renderStudioHome() {
 
 function openThemeSettings() {
     previousThemeFocus = document.activeElement;
+    previousThemeLayout = activeTheme?.layout || null;
     renderThemeChoices();
     themeSettingsEl.hidden = false;
     updateStudioNavigation();
@@ -294,7 +416,9 @@ function openThemeSettings() {
 function closeThemeSettings() {
     themeSettingsEl.hidden = true;
     updateStudioNavigation();
-    if (previousThemeFocus instanceof HTMLElement) previousThemeFocus.focus();
+    if (previousThemeFocus instanceof HTMLElement && (previousThemeLayout !== "workbench" || activeTheme?.layout === "workbench")) {
+        previousThemeFocus.focus();
+    }
 }
 
 function exportTheme() {
@@ -332,7 +456,9 @@ function initThemeSettings() {
         if (event.key === "Escape") {
             event.preventDefault();
             closeThemeSettings();
+            return;
         }
+        if (activeTheme?.layout === "workbench") keepFocusWithin(event, themeSettingsEl);
     });
     themeSettingsEl.querySelector("[data-theme-export]").addEventListener("click", exportTheme);
     themeSettingsEl.querySelector("[data-theme-import]").addEventListener("click", () => {
@@ -421,8 +547,12 @@ async function refreshPlugins() {
 }
 
 function renderPlugins() {
+    const focusedPlugin = activeTheme?.layout === "workbench"
+        ? document.activeElement?.closest?.("#plugin-list [data-action]")?.dataset.name
+        : null;
     if (plugins.length === 0) {
         pluginListEl.innerHTML = '<div class="plugin-list__empty">No plugins found</div>';
+        updateWorkbenchAccessibility();
         return;
     }
 
@@ -450,6 +580,10 @@ function renderPlugins() {
     }).join("");
     
     pluginListEl.innerHTML = html;
+    updateWorkbenchAccessibility();
+    if (focusedPlugin) {
+        [...pluginListEl.querySelectorAll("[data-action]")].find(button => button.dataset.name === focusedPlugin)?.focus();
+    }
 }
 
 function formatPluginName(name) {
@@ -743,6 +877,13 @@ function switchTab(tabId) {
 }
 
 function updateUIPluginTabs() {
+    const activeElement = document.activeElement;
+    const focusedTabGroup = activeTheme?.layout === "workbench"
+        ? activeElement?.closest?.(".workbench-tab")
+        : null;
+    const focusedTabId = focusedTabGroup?.querySelector(".tab-btn")?.dataset.tab
+        || (activeTheme?.layout === "workbench" ? activeElement?.closest?.("#tabs-nav .tab-btn")?.dataset.tab : null);
+    const focusedCloseButton = activeElement?.matches?.(".workbench-tab__close") || false;
     const appPlugins = plugins.filter(p => 
         p.type === "app" && 
         (p.state === "ready" || p.state === "spawned" || p.state === "busy")
@@ -753,7 +894,12 @@ function updateUIPluginTabs() {
 
     // Remove old tabs
     Array.from(tabsNavEl.querySelectorAll(".tab-btn")).forEach(btn => {
-        if (btn.getAttribute("data-tab") !== "console") btn.remove();
+        if (btn.getAttribute("data-tab") === "console") return;
+        if (btn.parentElement?.classList.contains("workbench-tab")) {
+            btn.parentElement.remove();
+        } else {
+            btn.remove();
+        }
     });
 
     const runningNames = appPlugins.map(p => p.name);
@@ -776,24 +922,56 @@ function updateUIPluginTabs() {
             const tabText = document.createElement("span");
             tabText.textContent = plugin.display_name || plugin.name;
             tabBtn.appendChild(tabText);
-            
-            const closeBtn = document.createElement("span");
-            closeBtn.className = "tab-btn__close";
-            closeBtn.innerHTML = "×";
-            closeBtn.addEventListener("click", (e) => {
-                e.stopPropagation();
-                stopPlugin(plugin.name);
-            });
-            tabBtn.appendChild(closeBtn);
-            
-            tabBtn.addEventListener("click", () => switchTab(plugin.name));
-            tabsNavEl.appendChild(tabBtn);
+
+            if (activeTheme?.layout === "workbench") {
+                const tabGroup = document.createElement("div");
+                tabGroup.className = "workbench-tab";
+                tabGroup.appendChild(tabBtn);
+
+                const closeBtn = document.createElement("button");
+                closeBtn.className = "tab-btn__close workbench-tab__close";
+                closeBtn.type = "button";
+                closeBtn.textContent = "×";
+                closeBtn.setAttribute("aria-label", `Close ${plugin.display_name || plugin.name} tab`);
+                closeBtn.addEventListener("click", event => {
+                    event.stopPropagation();
+                    document.querySelector('.workbench-rail [data-workbench-tab="console"]')?.focus();
+                    stopPlugin(plugin.name);
+                });
+                tabGroup.appendChild(closeBtn);
+                tabsNavEl.appendChild(tabGroup);
+            } else {
+                const closeBtn = document.createElement("span");
+                closeBtn.className = "tab-btn__close";
+                closeBtn.innerHTML = "×";
+                closeBtn.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    stopPlugin(plugin.name);
+                });
+                tabBtn.appendChild(closeBtn);
+                tabsNavEl.appendChild(tabBtn);
+            }
+
+            if (activeTheme?.layout !== "workbench") {
+                tabBtn.addEventListener("click", () => switchTab(plugin.name));
+            }
         }
 
         if (!document.querySelector(`[data-tab-content="${plugin.name}"]`)) {
             createUIPluginTab(plugin);
         }
     });
+    updateWorkbenchAccessibility();
+    if (activeTheme?.layout === "workbench") {
+        updateWorkbenchNavigation(currentTab, themeSettingsEl);
+        if (focusedTabId) {
+            const tabButton = [...tabsNavEl.querySelectorAll(".tab-btn")].find(button => button.dataset.tab === focusedTabId);
+            const focusTarget = focusedCloseButton
+                ? tabButton?.parentElement?.querySelector(".workbench-tab__close")
+                : tabButton;
+            (focusTarget || document.querySelector('.workbench-rail [data-workbench-tab="console"]'))?.focus();
+        }
+    }
 }
 
 function createUIPluginTab(plugin) {
@@ -900,6 +1078,7 @@ function createScriptRunnerTab(plugin) {
     tabContent.querySelector("[data-runner-send]").addEventListener("click", send);
     input.addEventListener("keydown", (event) => { if (event.key === "Enter") send(); });
     refreshRecent();
+    updateWorkbenchAccessibility();
 }
 
 function appendScriptRunnerOutput(level, text) {
@@ -978,6 +1157,13 @@ function createMangaViewerTab(plugin) {
     const searchInput = tabContent.querySelector("#manga-search-input");
     const searchBtn = tabContent.querySelector("#manga-search-btn");
     const resultsEl = tabContent.querySelector("#manga-results");
+    resultsEl.addEventListener("keydown", event => {
+        if (activeTheme?.layout !== "workbench" || (event.key !== "Enter" && event.key !== " ")) return;
+        const card = event.target.closest(".manga-card");
+        if (!card) return;
+        event.preventDefault();
+        card.click();
+    });
     const readerEl = tabContent.querySelector("#manga-reader");
     const readerContainer = tabContent.querySelector("#reader-container");
     const readerTitle = tabContent.querySelector("#reader-title");
@@ -991,6 +1177,16 @@ function createMangaViewerTab(plugin) {
     const zoomInBtn = tabContent.querySelector("#zoom-in-btn");
     const zoomOutBtn = tabContent.querySelector("#zoom-out-btn");
     const modeBtns = tabContent.querySelectorAll(".mode-btn");
+
+    readerContainer.addEventListener("keydown", event => {
+        if (activeTheme?.layout !== "workbench" || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+        if (!event.target.closest(".manga-page")) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.key === "ArrowLeft") prevPage();
+        else nextPage();
+        readerContainer.querySelector(".manga-page")?.focus();
+    });
     
     // Search functionality
     const performSearch = async () => {
@@ -1031,6 +1227,7 @@ function createMangaViewerTab(plugin) {
         
         readerTitle.textContent = manga.title;
         loadChapter(0);
+        if (activeTheme?.layout === "workbench") backBtn.focus();
     };
     
     // Load chapter
@@ -1089,6 +1286,7 @@ function createMangaViewerTab(plugin) {
                 nextPage();
             }
         });
+        updateWorkbenchAccessibility();
     }
     
     // Webtoon mode (vertical scroll)
@@ -1155,7 +1353,7 @@ function createMangaViewerTab(plugin) {
             
             modeBtns.forEach(b => b.classList.remove("mode-btn--active"));
             btn.classList.add("mode-btn--active");
-            
+            updateWorkbenchAccessibility();
             renderPages();
         });
     });
@@ -1178,16 +1376,19 @@ function createMangaViewerTab(plugin) {
         searchSection.hidden = false;
         resultsEl.hidden = false;
         readerEl.hidden = true;
+        if (activeTheme?.layout === "workbench") searchInput.focus();
     });
     
     // Keyboard navigation
     document.addEventListener("keydown", (e) => {
         if (readerEl.hidden) return;
+        if (activeTheme?.layout === "workbench" && e.key !== "Escape") return;
         
         if (e.key === "ArrowRight") nextPage();
         if (e.key === "ArrowLeft") prevPage();
         if (e.key === "Escape") backBtn.click();
     });
+    updateWorkbenchAccessibility();
 }
 
 function renderMangaResults(pluginName, results) {
@@ -1199,6 +1400,7 @@ function renderMangaResults(pluginName, results) {
     
     if (!results || results.length === 0) {
         resultsEl.innerHTML = '<div class="manga-viewer__empty">Ничего не найдено</div>';
+        updateWorkbenchAccessibility();
         return;
     }
     
@@ -1208,6 +1410,7 @@ function renderMangaResults(pluginName, results) {
             <div class="manga-card__chapters">${escapeHtml(manga.chapters)} глав</div>
         </div>
     `).join("");
+    updateWorkbenchAccessibility();
     
     // Add click listeners to open reader
     resultsEl.querySelectorAll(".manga-card").forEach(card => {
@@ -1256,8 +1459,10 @@ function showToast(message, type = 'info', duration = 3000) {
 }
 
 async function openPluginHub() {
+    const opener = document.activeElement;
     let collections = [];
     try { collections = await invoke("list_collections"); } catch (err) { Omni.toast.error(String(err)); return; }
+    const workbenchDialog = activeTheme?.layout === "workbench";
     const hub = document.createElement("div");
     hub.className = "plugin-hub-backdrop";
     hub.innerHTML = `
@@ -1269,10 +1474,12 @@ async function openPluginHub() {
         <div class="plugin-hub__grid" data-hub-grid></div>
       </section>`;
     document.body.appendChild(hub);
+    const dialog = hub.querySelector(".plugin-hub");
     updateStudioNavigation();
     const closeHub = () => {
          hub.remove();
          updateStudioNavigation();
+        if (workbenchDialog && activeTheme?.layout === "workbench" && opener instanceof HTMLElement) opener.focus();
     };
     const grid = hub.querySelector("[data-hub-grid]");
     const render = () => {
@@ -1281,10 +1488,22 @@ async function openPluginHub() {
         grid.innerHTML = selected.map(p => `<article class="hub-card"><div class="hub-card__top"><span>${getPluginIcon(p)}</span><span class="hub-card__state hub-card__state--${escapeAttr(p.state)}">${escapeHtml(p.state)}</span></div><h3>${escapeHtml(p.display_name || p.name)}</h3><p>${escapeHtml(p.description || "No description provided.")}</p><footer><span>${escapeHtml(p.type)} · v${escapeHtml(p.version)}</span><button class="btn btn--ghost btn--small" data-hub-export="${escapeAttr(p.name)}">Export</button></footer></article>`).join("") || '<div class="plugin-list__empty">No matching plugins</div>';
     };
     render();
+    updateWorkbenchAccessibility();
     hub.querySelector("[data-hub-close]").addEventListener("click", closeHub);
     hub.addEventListener("click", event => {
         if (event.target === hub) closeHub();
     });
+    if (workbenchDialog) {
+        hub.addEventListener("keydown", event => {
+            if (activeTheme?.layout !== "workbench") return;
+            if (event.key === "Escape") {
+                event.preventDefault();
+                closeHub();
+            } else {
+                keepFocusWithin(event, dialog);
+            }
+        });
+    }
     hub.addEventListener("click", async event => {
         const exportButton = event.target.closest("[data-hub-export]");
         if (exportButton) {
@@ -1325,6 +1544,7 @@ async function openPluginHub() {
             if (hub.isConnected) importButton.disabled = false;
         }
     });
+    if (workbenchDialog) hub.querySelector("[data-hub-search]").focus();
 }
 
 // ── Task Manager ──────────────────────────────────────────────────────────────
@@ -1397,7 +1617,12 @@ function updateTaskManager() {
                 </div>
             </section>`;
 
-        panel.querySelector('[data-tm-close]').addEventListener('click', () => switchTab('console'));
+        panel.querySelector('[data-tm-close]').addEventListener('click', () => {
+            switchTab('console');
+            if (activeTheme?.layout === "workbench") {
+                document.querySelector('.workbench-rail [data-workbench-tab="console"]')?.focus();
+            }
+        });
         panel.querySelector('[data-tm-refresh]').addEventListener('click', refreshPlugins);
         panel.querySelector('[data-tm-search]').addEventListener('input', event => {
             taskManagerQuery = event.target.value;
@@ -1452,8 +1677,13 @@ function updateTaskManager() {
         });
 
     const tbody = windowEl.querySelector('[data-tm-body]');
+    const focusedPluginName = activeTheme?.layout === "workbench" && tbody.contains(document.activeElement)
+        ? document.activeElement?.closest?.("[data-tm-action]")?.dataset.tmName
+        : null;
     if (visiblePlugins.length === 0) {
         tbody.innerHTML = '<tr><td colspan="7" class="tm-table__empty">No matching processes</td></tr>';
+        updateWorkbenchAccessibility();
+        if (focusedPluginName) searchEl.focus();
         return;
     }
 
@@ -1490,6 +1720,11 @@ function updateTaskManager() {
             </tr>
         `;
     }).join('');
+    updateWorkbenchAccessibility();
+    if (focusedPluginName) {
+        const action = [...tbody.querySelectorAll("[data-tm-action]")].find(button => button.dataset.tmName === focusedPluginName);
+        (action || searchEl).focus();
+    }
 }
 
 async function restartPlugin(name) {
