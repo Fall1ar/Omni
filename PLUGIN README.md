@@ -26,9 +26,63 @@ For the role of each type, its current UI and startup behavior, and real example
 Common `type` values:
 
 - `service`: worker plugin with optional generated form UI.
-- `app`: plugin with its own full UI tab.
+- `app`: plugin intended to integrate with an application UI.
 - `tool`: small utility plugin.
 - `daemon`: background worker.
+
+The examples below are short excerpts, not complete manifests. See the linked plugin folders for the remaining fields and implementation. The Rust core reads `type` as a string rather than validating a fixed enum; the Hub manifest schema permits the four values listed above. `app` and `service` have specific frontend handling, but the type alone does not provide a functional UI or start a process automatically.
+
+### Service
+
+Choose `service` for a worker that handles requests and can expose a generated form. For example, [media_downloader](plugins/media_downloader/) includes a `ui_schema` for its download form:
+
+```json
+{
+  "name": "media_downloader",
+  "version": "0.1.0",
+  "type": "service",
+  "entrypoint": "main.py"
+}
+```
+
+### App
+
+Choose `app` when the plugin integrates with a dedicated application UI. [manga_viewer](plugins/manga_viewer/) uses this type and has frontend-specific UI handling; the frontend creates tab buttons for running `app` plugins, but currently creates tab content only for the built-in `manga_viewer` and `script_runner`:
+
+```json
+{
+  "name": "manga_viewer",
+  "version": "0.1.0",
+  "type": "app",
+  "entrypoint": "main.py"
+}
+```
+
+### Tool
+
+Choose `tool` as a label for a small utility. There is currently no `tool` manifest in `plugins/`; the following is an illustrative adaptation of [hello_world](plugins/hello_world/), whose actual manifest uses `daemon`. Changing the label alone does not add a UI or change the plugin's implementation:
+
+```json
+{
+  "name": "hello_world",
+  "version": "0.1.0",
+  "type": "tool",
+  "entrypoint": "main.py"
+}
+```
+
+### Daemon
+
+Choose `daemon` as a label for a background-oriented worker. [hello_world](plugins/hello_world/) is a minimal request/response example with this type; its actual manifest sets `auto_start` to `false`:
+
+```json
+{
+  "name": "hello_world",
+  "version": "0.1.0",
+  "type": "daemon",
+  "entrypoint": "main.py"
+}
+```
 
 ## Runtime Data
 
