@@ -15,6 +15,7 @@ The core app discovers plugins from `plugins/`, starts them as child Python proc
 - Themes: switch between Classic, Workbench, and Studio interface layouts; selection persists between launches, and complete themes can be imported/exported as validated JSON. Each layout has its own HTML, CSS, and JavaScript under `src/themes/`; shared plugin operations stay in the application core.
 - Script Runner plugin: runs one selected `.py` file and keeps recent files for reuse.
 - Python SDK: `shared/omni_sdk/bridge.py` gives plugins a small request/response bridge.
+- [JSON Lines protocol](docs/PROTOCOL.md) - message shapes, plugin lifecycle states, and where the IPC is implemented.
 
 ## Requirements
 
