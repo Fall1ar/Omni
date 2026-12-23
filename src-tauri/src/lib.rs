@@ -5,7 +5,7 @@ mod ipc;
 mod plugin_manager;
 mod template;
 
-use plugin_manager::{PluginEvent, PluginInfo, PluginManager, SharedPluginManager};
+use plugin_manager::{PluginEvent, PluginInfo, PluginManager, PluginManifest, SharedPluginManager};
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::{Emitter, Manager};
@@ -52,6 +52,16 @@ async fn send_to_plugin(
     mgr.send(&name, &method, params).await
 }
 
+/// Returns a discovered plugin's manifest version, or `None` when it is unknown.
+#[tauri::command]
+async fn plugin_version(
+    name: String,
+    manager: tauri::State<'_, SharedPluginManager>,
+) -> Result<Option<String>, String> {
+    let manager = manager.lock().await;
+    Ok(manager.plugin_version(&name))
+}
+
 #[tauri::command]
 async fn list_collections(manager: tauri::State<'_, SharedPluginManager>) -> Result<Vec<String>, String> {
     manager.lock().await.collections()
@@ -63,7 +73,19 @@ async fn create_collection(name: String, manager: tauri::State<'_, SharedPluginM
 }
 
 #[tauri::command]
-async fn import_plugin(source: String, collection: Option<String>, manager: tauri::State<'_, SharedPluginManager>) -> Result<(), String> {
+async fn preview_plugin_manifest(
+    source: String,
+    manager: tauri::State<'_, SharedPluginManager>,
+) -> Result<PluginManifest, String> {
+    manager.lock().await.preview_plugin_manifest(&source)
+}
+
+#[tauri::command]
+async fn import_plugin(
+    source: String,
+    collection: Option<String>,
+    manager: tauri::State<'_, SharedPluginManager>,
+) -> Result<(), String> {
     manager.lock().await.import_plugin(source, collection)
 }
 
@@ -146,11 +168,13 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             list_plugins,
+            plugin_version,
             start_plugin,
             stop_plugin,
             send_to_plugin,
             list_collections,
             create_collection,
+            preview_plugin_manifest,
             import_plugin,
             export_plugin,
             create_plugin_template,
