@@ -201,6 +201,18 @@ if __name__ == "__main__":
     Plugin().run()
 ```
 
+## Desktop plugin version API
+
+The Tauri `plugin_version` command returns the `version` from a plugin's `manifest.json` by its exact
+manifest name. Discover plugins first with `list_plugins`; an unknown name resolves to `null` rather
+than an error:
+
+```javascript
+await invoke("list_plugins");
+const version = await invoke("plugin_version", { name: "my_plugin" });
+// version is a string such as "0.1.0", or null when no discovered plugin has that name.
+```
+
 ## Runtime Notes
 
 - Generated folders such as `node_modules/`, `src-tauri/target/`, `__pycache__/`, plugin `downloads/`, and plugin `data/` are ignored by git.
