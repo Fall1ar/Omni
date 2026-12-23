@@ -278,7 +278,8 @@ impl PluginManager {
         }
 
         // Запускаем Python-процесс (-u + UTF-8 env — критично для IPC на Windows)
-        let mut child = Command::new("python")
+        let mut command = Command::new("python");
+        command
             .arg("-u")
             .arg(&entrypoint)
             .current_dir(&plugin_dir)
@@ -287,9 +288,13 @@ impl PluginManager {
             .env("PYTHONUTF8", "1")
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped())
-            // Предотвращаем создание окна консоли на Windows
-            .creation_flags(0x08000000) // CREATE_NO_WINDOW
+            .stderr(std::process::Stdio::piped());
+
+        // Предотвращаем создание окна консоли на Windows.
+        #[cfg(windows)]
+        command.creation_flags(0x08000000); // CREATE_NO_WINDOW
+
+        let mut child = command
             .spawn()
             .map_err(|e| format!("Failed to spawn plugin '{name}': {e}"))?;
 

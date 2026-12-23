@@ -64,6 +64,12 @@ claude mcp add --transport http omni-hub https://<domain>/mcp
 Tools: `search_plugins`, `get_plugin`, `hub_stats`, `list_collections`. Set
 `MCP_ALLOWED_HOSTS` (comma separated) to restrict which Host headers are served.
 
+The REST endpoint `GET /api/plugins/{name}/download` returns a metadata-only ZIP containing only
+`manifest.json`. If several versions are stored, it selects the `PluginVersion` row with the greatest
+`id` (the last version inserted into the database). This is not necessarily the greatest semver, the most
+recently updated record, or the latest upstream release. The Hub stores manifests and metadata, not plugin
+source files, so this archive is not a complete executable plugin package.
+
 ## Deploy
 
 See [DEPLOY.md](DEPLOY.md) for a step-by-step guide: hosted PostgreSQL, a public URL, and
