@@ -1,6 +1,7 @@
 """Pydantic-схемы ответов API."""
 
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -13,8 +14,8 @@ class PluginVersionOut(BaseModel):
     version: str
     entrypoint: str
     python: str
-    ui_schema: dict | list | str | int | float | bool | None
-    manifest_raw: dict
+    ui_schema: dict[str, Any] | list[Any] | str | int | float | bool | None
+    manifest_raw: dict[str, Any]
     created_at: datetime
 
 
