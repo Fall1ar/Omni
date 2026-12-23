@@ -117,7 +117,7 @@ Interactive API documentation is available at `/docs` and `/redoc`.
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/health` | Liveness check |
-| GET | `/api/plugins` | List/search plugins; filter by `type`, paginate with `limit` and `offset` |
+| GET | `/api/plugins` | List/search plugins; filter by `type`, paginate with `limit` and `offset`; `X-Total-Count` reports the number of matching plugins before pagination |
 | GET | `/api/stats` | Get total plugins, versions, collections, and plugin counts by type |
 | GET | `/api/plugins/{name}` | Plugin details and versions |
 | GET | `/api/plugins/{name}/versions` | Plugin versions |
@@ -125,7 +125,11 @@ Interactive API documentation is available at `/docs` and `/redoc`.
 | GET | `/api/plugins/{name}/download` | Download the last-added stored manifest as a metadata-only ZIP |
 | GET | `/api/collections` | Collections with their plugin names |
 
-Plugin records are populated by the importer; write endpoints are not part of this phase. The download
+Plugin records are populated by the importer; write endpoints are not part of this phase.
+The `X-Total-Count` response header adds the matching-plugin total without changing the existing
+JSON-array response body.
+
+The download
 archive contains only `manifest.json`, because the read-only Hub stores manifests and metadata rather than
 plugin source files. It is therefore not a complete executable plugin package; the downloaded manifest must
 be combined with the plugin files separately. If several versions are stored, the endpoint selects the
