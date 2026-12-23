@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from io import BytesIO
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import quote
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -102,6 +102,7 @@ def list_plugins(
     response: Response,
     q: str | None = None,
     plugin_type: Annotated[str | None, Query(alias="type")] = None,
+    sort: Literal["name", "display_name", "created_at"] = "name",
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[Plugin]:
@@ -118,11 +119,16 @@ def list_plugins(
     total = db.scalar(select(func.count()).select_from(Plugin).where(*filter_conditions)) or 0
     response.headers["X-Total-Count"] = str(total)
 
+    sort_column = {
+        "name": Plugin.name,
+        "display_name": Plugin.display_name,
+        "created_at": Plugin.created_at,
+    }[sort]
     statement = (
         select(Plugin)
         .options(selectinload(Plugin.versions))
         .where(*filter_conditions)
-        .order_by(Plugin.name)
+        .order_by(sort_column)
         .offset(offset)
         .limit(limit)
     )
