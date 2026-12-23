@@ -52,6 +52,16 @@ async fn send_to_plugin(
     mgr.send(&name, &method, params).await
 }
 
+/// Returns a discovered plugin's manifest version, or `None` when it is unknown.
+#[tauri::command]
+async fn plugin_version(
+    name: String,
+    manager: tauri::State<'_, SharedPluginManager>,
+) -> Result<Option<String>, String> {
+    let manager = manager.lock().await;
+    Ok(manager.plugin_version(&name))
+}
+
 #[tauri::command]
 async fn list_collections(manager: tauri::State<'_, SharedPluginManager>) -> Result<Vec<String>, String> {
     manager.lock().await.collections()
@@ -158,6 +168,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             list_plugins,
+            plugin_version,
             start_plugin,
             stop_plugin,
             send_to_plugin,

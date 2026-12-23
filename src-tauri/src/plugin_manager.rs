@@ -25,7 +25,7 @@ pub struct PluginManifest {
     pub version: String,
     #[serde(default)]
     pub description: String,
-    /// "worker" (консоль/форма) или "ui" (своя вкладка в Omni).
+    /// Тип плагина: `service`, `app`, `tool` или `daemon`.
     #[serde(rename = "type", default = "default_plugin_type")]
     pub plugin_type: String,
     pub entrypoint: String,
@@ -91,7 +91,7 @@ pub struct PluginInfo {
     pub display_name: String,
     pub version: String,
     pub description: String,
-    /// "worker" | "ui"
+    /// Тип плагина: `service`, `app`, `tool` или `daemon`.
     #[serde(rename = "type")]
     pub plugin_type: String,
     pub state: PluginState,
@@ -261,6 +261,13 @@ impl PluginManager {
             .collect()
     }
 
+    /// Returns a discovered plugin's manifest version, or `None` if its name is unknown.
+    pub fn plugin_version(&self, name: &str) -> Option<String> {
+        self.manifests
+            .get(name)
+            .map(|manifest| manifest.version.clone())
+    }
+
     // ── spawn: запускает Python-процесс плагина ──────────────────────────
 
     pub async fn spawn(&mut self, name: &str) -> Result<(), String> {
@@ -289,7 +296,8 @@ impl PluginManager {
         }
 
         // Запускаем Python-процесс (-u + UTF-8 env — критично для IPC на Windows)
-        let mut child = Command::new("python")
+        let mut command = Command::new("python");
+        command
             .arg("-u")
             .arg(&entrypoint)
             .current_dir(&plugin_dir)
@@ -298,9 +306,13 @@ impl PluginManager {
             .env("PYTHONUTF8", "1")
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped())
-            // Предотвращаем создание окна консоли на Windows
-            .creation_flags(0x08000000) // CREATE_NO_WINDOW
+            .stderr(std::process::Stdio::piped());
+
+        // Предотвращаем создание окна консоли на Windows.
+        #[cfg(windows)]
+        command.creation_flags(0x08000000); // CREATE_NO_WINDOW
+
+        let mut child = command
             .spawn()
             .map_err(|e| format!("Failed to spawn plugin '{name}': {e}"))?;
 
@@ -650,6 +662,34 @@ mod tests {
         }
         assert!(!root.join("plugins").exists());
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn plugin_version_returns_manifest_version_or_null_for_unknown_name() {
+        let base_dir = std::env::temp_dir().join(format!("omni_test_{}", uuid::Uuid::new_v4()));
+        let plugin_dir = base_dir.join("sample_plugin");
+        std::fs::create_dir_all(&plugin_dir).expect("create plugin dir");
+        std::fs::write(
+            plugin_dir.join("manifest.json"),
+            r#"{"name":"sample_plugin","version":"1.2.3","entrypoint":"main.py"}"#,
+        )
+        .expect("write plugin manifest");
+
+        let (tx, _rx) = mpsc::channel(8);
+        let mut manager = PluginManager::new(base_dir.clone(), base_dir.clone(), tx);
+        manager.discover().expect("discover plugins");
+
+        assert_eq!(
+            manager.plugin_version("sample_plugin"),
+            Some("1.2.3".to_string())
+        );
+        assert_eq!(manager.plugin_version("missing_plugin"), None);
+        assert_eq!(
+            serde_json::to_value(manager.plugin_version("missing_plugin")).expect("serialize None"),
+            serde_json::Value::Null
+        );
+
+        let _ = std::fs::remove_dir_all(&base_dir);
     }
 
     #[test]
