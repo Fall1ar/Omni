@@ -2,7 +2,10 @@
 
 import json
 import re
+from io import BytesIO
 from pathlib import Path
+from urllib.parse import quote
+from zipfile import ZipFile
 
 import pytest
 from fastapi.testclient import TestClient
@@ -264,6 +267,95 @@ def test_versions_endpoint_round_trips_non_object_ui_schema(
 
 def test_versions_endpoint_returns_404_for_unknown(client_with_db: TestClient) -> None:
     assert client_with_db.get("/api/plugins/unknown/versions").status_code == 404
+
+
+def test_download_returns_manifest_only_zip(
+    client_with_db: TestClient, db_session: Session, tmp_path: Path
+) -> None:
+    manifest_path = _write_manifest(tmp_path / "sample_plugin", display_name="Архив")
+    expected_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    import_plugins(db_session, tmp_path)
+
+    response = client_with_db.get("/api/plugins/sample_plugin/download")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/zip"
+    assert response.headers["content-disposition"] == (
+        'attachment; filename="sample_plugin.zip"; filename*=UTF-8\'\'sample_plugin.zip'
+    )
+    with ZipFile(BytesIO(response.content)) as archive:
+        assert archive.namelist() == ["manifest.json"]
+        assert json.loads(archive.read("manifest.json")) == expected_manifest
+        assert archive.testzip() is None
+
+
+def test_download_uses_version_with_greatest_id_and_preserves_manifest_shape(
+    client_with_db: TestClient, db_session: Session, tmp_path: Path
+) -> None:
+    plugin_dir = tmp_path / "sample_plugin"
+    _write_manifest(plugin_dir, version="9.0.0", ui_schema={"fields": [{"name": "old"}]})
+    assert import_plugins(db_session, tmp_path) == 1
+
+    # A lower semver imported later must win: selection follows PluginVersion.id.
+    _write_manifest(
+        plugin_dir,
+        version="1.0.0",
+        ui_schema={"layout": {"tabs": [{"id": "main", "controls": ["run"]}]}},
+    )
+    latest_manifest = json.loads((plugin_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert import_plugins(db_session, tmp_path) == 1
+
+    response = client_with_db.get("/api/plugins/sample_plugin/download")
+
+    assert response.status_code == 200
+    with ZipFile(BytesIO(response.content)) as archive:
+        assert archive.testzip() is None
+        downloaded = json.loads(archive.read("manifest.json"))
+    assert downloaded == latest_manifest
+    assert downloaded["ui_schema"] == {
+        "layout": {"tabs": [{"id": "main", "controls": ["run"]}]}
+    }
+    assert "author" not in downloaded
+    assert "homepage" not in downloaded
+    assert "license" not in downloaded
+
+
+def test_download_filename_is_safe_ascii_bounded_and_has_no_crlf(
+    client_with_db: TestClient, db_session: Session, tmp_path: Path
+) -> None:
+    plugin_name = "bad name+?&=" + "x" * 200
+    _write_manifest(tmp_path / "plugin", name=plugin_name)
+    assert import_plugins(db_session, tmp_path) == 1
+
+    response = client_with_db.get(
+        "/api/plugins/" + quote(plugin_name, safe="") + "/download"
+    )
+
+    assert response.status_code == 200
+    content_disposition = response.headers["content-disposition"]
+    assert "\r" not in content_disposition
+    assert "\n" not in content_disposition
+    filename = content_disposition.split('filename="', 1)[1].split('"', 1)[0]
+    assert filename.isascii()
+    assert len(filename) <= 100
+    assert all(character.isalnum() or character in "._-" for character in filename)
+
+
+def test_download_returns_404_for_plugin_without_versions(
+    client_with_db: TestClient, db_session: Session
+) -> None:
+    _create_plugin(db_session, "empty_plugin")
+
+    response = client_with_db.get("/api/plugins/empty_plugin/download")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "У плагина 'empty_plugin' нет версий"}
+
+
+def test_download_returns_404_for_unknown_plugin(client_with_db: TestClient) -> None:
+    response = client_with_db.get("/api/plugins/unknown/download")
+
+    assert response.status_code == 404
 
 
 def test_collections_endpoint_is_empty(client_with_db: TestClient) -> None:
