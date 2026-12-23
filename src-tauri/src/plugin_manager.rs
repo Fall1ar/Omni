@@ -25,7 +25,7 @@ pub struct PluginManifest {
     pub version: String,
     #[serde(default)]
     pub description: String,
-    /// "worker" (консоль/форма) или "ui" (своя вкладка в Omni).
+    /// Тип плагина: `service`, `app`, `tool` или `daemon`.
     #[serde(rename = "type", default = "default_plugin_type")]
     pub plugin_type: String,
     pub entrypoint: String,
@@ -48,6 +48,17 @@ fn default_idle_timeout() -> u64 {
 
 fn default_plugin_type() -> String {
     "worker".to_string()
+}
+
+fn read_plugin_manifest(source: String) -> Result<(PathBuf, PluginManifest), String> {
+    let source = PathBuf::from(source).canonicalize().map_err(|e| e.to_string())?;
+    let manifest_path = source.join("manifest.json");
+    if !source.is_dir() || !manifest_path.is_file() {
+        return Err("Source must be a plugin folder with manifest.json".to_string());
+    }
+    let content = std::fs::read_to_string(&manifest_path).map_err(|e| e.to_string())?;
+    let manifest = serde_json::from_str(&content).map_err(|e| e.to_string())?;
+    Ok((source, manifest))
 }
 
 fn copy_dir(source: &PathBuf, destination: &PathBuf) -> Result<(), String> {
@@ -80,7 +91,7 @@ pub struct PluginInfo {
     pub display_name: String,
     pub version: String,
     pub description: String,
-    /// "worker" | "ui"
+    /// Тип плагина: `service`, `app`, `tool` или `daemon`.
     #[serde(rename = "type")]
     pub plugin_type: String,
     pub state: PluginState,
@@ -250,6 +261,13 @@ impl PluginManager {
             .collect()
     }
 
+    /// Returns a discovered plugin's manifest version, or `None` if its name is unknown.
+    pub fn plugin_version(&self, name: &str) -> Option<String> {
+        self.manifests
+            .get(name)
+            .map(|manifest| manifest.version.clone())
+    }
+
     // ── spawn: запускает Python-процесс плагина ──────────────────────────
 
     pub async fn spawn(&mut self, name: &str) -> Result<(), String> {
@@ -278,7 +296,8 @@ impl PluginManager {
         }
 
         // Запускаем Python-процесс (-u + UTF-8 env — критично для IPC на Windows)
-        let mut child = Command::new("python")
+        let mut command = Command::new("python");
+        command
             .arg("-u")
             .arg(&entrypoint)
             .current_dir(&plugin_dir)
@@ -287,9 +306,13 @@ impl PluginManager {
             .env("PYTHONUTF8", "1")
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped())
-            // Предотвращаем создание окна консоли на Windows
-            .creation_flags(0x08000000) // CREATE_NO_WINDOW
+            .stderr(std::process::Stdio::piped());
+
+        // Предотвращаем создание окна консоли на Windows.
+        #[cfg(windows)]
+        command.creation_flags(0x08000000); // CREATE_NO_WINDOW
+
+        let mut child = command
             .spawn()
             .map_err(|e| format!("Failed to spawn plugin '{name}': {e}"))?;
 
@@ -539,12 +562,13 @@ impl PluginManager {
         std::fs::create_dir_all(self.plugins_dir.join(name)).map_err(|e| e.to_string())
     }
 
+    pub fn preview_plugin_manifest(&self, source: &str) -> Result<PluginManifest, String> {
+        let (_, manifest) = read_plugin_manifest(source.to_string())?;
+        Ok(manifest)
+    }
+
     pub fn import_plugin(&self, source: String, collection: Option<String>) -> Result<(), String> {
-        let source = PathBuf::from(source).canonicalize().map_err(|e| e.to_string())?;
-        let manifest = source.join("manifest.json");
-        if !source.is_dir() || !manifest.is_file() { return Err("Source must be a plugin folder with manifest.json".to_string()); }
-        let content = std::fs::read_to_string(&manifest).map_err(|e| e.to_string())?;
-        let manifest: PluginManifest = serde_json::from_str(&content).map_err(|e| e.to_string())?;
+        let (source, manifest) = read_plugin_manifest(source)?;
         let base = match collection { Some(name) => self.plugins_dir.join(name), None => self.plugins_dir.clone() };
         if !base.starts_with(&self.plugins_dir) { return Err("Invalid collection".to_string()); }
         std::fs::create_dir_all(&base).map_err(|e| e.to_string())?;
@@ -574,6 +598,99 @@ pub type SharedPluginManager = Arc<Mutex<PluginManager>>;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn test_manager(root: &PathBuf) -> PluginManager {
+        let (tx, _rx) = mpsc::channel(8);
+        PluginManager::new(root.join("plugins"), root.join("shared"), tx)
+    }
+
+    fn write_manifest(source: &PathBuf, name: &str, content: &str) {
+        std::fs::create_dir_all(source).expect("create plugin source");
+        std::fs::write(source.join("manifest.json"), content).expect("write plugin manifest");
+        assert!(source.join("manifest.json").is_file(), "{name} manifest");
+    }
+
+    #[test]
+    fn manifest_preview_returns_present_and_absent_permissions() {
+        let root = std::env::temp_dir().join(format!("omni_preview_{}", uuid::Uuid::new_v4()));
+        let with_permissions = root.join("with_permissions");
+        let without_permissions = root.join("without_permissions");
+        write_manifest(
+            &with_permissions,
+            "with_permissions",
+            r#"{"name":"with_permissions","version":"0.1.0","entrypoint":"main.py","permissions":["net:download","fs:write"]}"#,
+        );
+        write_manifest(
+            &without_permissions,
+            "without_permissions",
+            r#"{"name":"without_permissions","version":"0.1.0","entrypoint":"main.py"}"#,
+        );
+
+        let manager = test_manager(&root);
+        let with = manager
+            .preview_plugin_manifest(with_permissions.to_str().expect("UTF-8 path"))
+            .expect("preview manifest with permissions");
+        let without = manager
+            .preview_plugin_manifest(without_permissions.to_str().expect("UTF-8 path"))
+            .expect("preview manifest without permissions");
+
+        assert_eq!(with.permissions, vec!["net:download", "fs:write"]);
+        assert!(without.permissions.is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn invalid_manifest_sources_cannot_be_imported() {
+        let root = std::env::temp_dir().join(format!("omni_invalid_{}", uuid::Uuid::new_v4()));
+        let missing_manifest = root.join("missing_manifest");
+        let invalid_manifest = root.join("invalid_manifest");
+        let source_file = root.join("not_a_folder");
+        std::fs::create_dir_all(&missing_manifest).expect("create source without manifest");
+        write_manifest(&invalid_manifest, "invalid_manifest", "{not-json");
+        std::fs::create_dir_all(&root).expect("create test root");
+        std::fs::write(&source_file, "not a plugin folder").expect("create source file");
+        let manager = test_manager(&root);
+        for source in [&missing_manifest, &invalid_manifest, &source_file] {
+            assert!(
+                manager
+                    .import_plugin(
+                        source.to_str().expect("UTF-8 path").to_string(),
+                        None,
+                    )
+                    .is_err()
+            );
+        }
+        assert!(!root.join("plugins").exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn plugin_version_returns_manifest_version_or_null_for_unknown_name() {
+        let base_dir = std::env::temp_dir().join(format!("omni_test_{}", uuid::Uuid::new_v4()));
+        let plugin_dir = base_dir.join("sample_plugin");
+        std::fs::create_dir_all(&plugin_dir).expect("create plugin dir");
+        std::fs::write(
+            plugin_dir.join("manifest.json"),
+            r#"{"name":"sample_plugin","version":"1.2.3","entrypoint":"main.py"}"#,
+        )
+        .expect("write plugin manifest");
+
+        let (tx, _rx) = mpsc::channel(8);
+        let mut manager = PluginManager::new(base_dir.clone(), base_dir.clone(), tx);
+        manager.discover().expect("discover plugins");
+
+        assert_eq!(
+            manager.plugin_version("sample_plugin"),
+            Some("1.2.3".to_string())
+        );
+        assert_eq!(manager.plugin_version("missing_plugin"), None);
+        assert_eq!(
+            serde_json::to_value(manager.plugin_version("missing_plugin")).expect("serialize None"),
+            serde_json::Value::Null
+        );
+
+        let _ = std::fs::remove_dir_all(&base_dir);
+    }
 
     #[test]
     fn plugin_info_exposes_permissions_and_defaults_empty() {
