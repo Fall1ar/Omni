@@ -1,5 +1,7 @@
 [![CI](https://github.com/Fall1ar/Omni/actions/workflows/ci.yml/badge.svg)](https://github.com/Fall1ar/Omni/actions/workflows/ci.yml)
 
+[English](README.md) | [Русский](README.ru.md)
+
 # Omni
 
 Omni is a local desktop plugin manager built with Tauri v2, Rust, vanilla HTML/CSS/JS, and Python worker plugins.
