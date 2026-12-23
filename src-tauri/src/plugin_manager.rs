@@ -250,6 +250,13 @@ impl PluginManager {
             .collect()
     }
 
+    /// Returns a discovered plugin's manifest version, or `None` if its name is unknown.
+    pub fn plugin_version(&self, name: &str) -> Option<String> {
+        self.manifests
+            .get(name)
+            .map(|manifest| manifest.version.clone())
+    }
+
     // ── spawn: запускает Python-процесс плагина ──────────────────────────
 
     pub async fn spawn(&mut self, name: &str) -> Result<(), String> {
@@ -579,6 +586,34 @@ pub type SharedPluginManager = Arc<Mutex<PluginManager>>;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plugin_version_returns_manifest_version_or_null_for_unknown_name() {
+        let base_dir = std::env::temp_dir().join(format!("omni_test_{}", uuid::Uuid::new_v4()));
+        let plugin_dir = base_dir.join("sample_plugin");
+        std::fs::create_dir_all(&plugin_dir).expect("create plugin dir");
+        std::fs::write(
+            plugin_dir.join("manifest.json"),
+            r#"{"name":"sample_plugin","version":"1.2.3","entrypoint":"main.py"}"#,
+        )
+        .expect("write plugin manifest");
+
+        let (tx, _rx) = mpsc::channel(8);
+        let mut manager = PluginManager::new(base_dir.clone(), base_dir.clone(), tx);
+        manager.discover().expect("discover plugins");
+
+        assert_eq!(
+            manager.plugin_version("sample_plugin"),
+            Some("1.2.3".to_string())
+        );
+        assert_eq!(manager.plugin_version("missing_plugin"), None);
+        assert_eq!(
+            serde_json::to_value(manager.plugin_version("missing_plugin")).expect("serialize None"),
+            serde_json::Value::Null
+        );
+
+        let _ = std::fs::remove_dir_all(&base_dir);
+    }
 
     #[test]
     fn plugin_info_exposes_permissions_and_defaults_empty() {
