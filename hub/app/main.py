@@ -1,22 +1,28 @@
 """HTTP API реестра плагинов Omni."""
 
+import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from io import BytesIO
 from pathlib import Path
 from typing import Annotated, Literal
+from urllib.parse import quote
+from zipfile import ZIP_DEFLATED, ZipFile
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Response
+from fastapi.responses import HTMLResponse, StreamingResponse
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.db import get_db
 from app.mcp_server import build_server, transport_security
-from app.models import Collection, Plugin, PluginVersion
+from app.models import Collection, CollectionItem, Plugin, PluginVersion
 from app.schemas import CollectionOut, PluginOut, PluginVersionOut
 
 router = APIRouter()
+MAX_DOWNLOAD_FILENAME_LENGTH = 100
 
 HUB_DIR = Path(__file__).resolve().parent.parent
 # Посадочная страница лежит рядом с сервисом: в образе — /app/site/index.html,
@@ -93,26 +99,39 @@ def get_stats(
 @router.get("/api/plugins", response_model=list[PluginOut])
 def list_plugins(
     db: Annotated[Session, Depends(db_session_or_503)],
+    response: Response,
     q: str | None = None,
     plugin_type: Annotated[str | None, Query(alias="type")] = None,
     sort: Literal["name", "display_name", "created_at"] = "name",
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[Plugin]:
-    statement = select(Plugin).options(selectinload(Plugin.versions))
+    filters: list[ColumnElement[bool]] = []
     if q:
         pattern = f"%{q}%"
-        statement = statement.where(
+        filters.append(
             or_(Plugin.name.ilike(pattern), Plugin.description.ilike(pattern))
         )
     if plugin_type is not None:
-        statement = statement.where(Plugin.plugin_type == plugin_type)
+        filters.append(Plugin.plugin_type == plugin_type)
+
+    filter_conditions = tuple(filters)
+    total = db.scalar(select(func.count()).select_from(Plugin).where(*filter_conditions)) or 0
+    response.headers["X-Total-Count"] = str(total)
+
     sort_column = {
         "name": Plugin.name,
         "display_name": Plugin.display_name,
         "created_at": Plugin.created_at,
     }[sort]
-    statement = statement.order_by(sort_column).offset(offset).limit(limit)
+    statement = (
+        select(Plugin)
+        .options(selectinload(Plugin.versions))
+        .where(*filter_conditions)
+        .order_by(sort_column)
+        .offset(offset)
+        .limit(limit)
+    )
     return list(db.scalars(statement).all())
 
 
@@ -141,9 +160,93 @@ def list_plugin_versions(name: str, db: Annotated[Session, Depends(db_session_or
     return list(db.scalars(statement).all())
 
 
+@router.get("/api/plugins/{name}/versions/{version}", response_model=PluginVersionOut)
+def get_plugin_version(
+    name: str, version: str, db: Annotated[Session, Depends(db_session_or_503)]
+) -> PluginVersion:
+    plugin_id = db.scalar(select(Plugin.id).where(Plugin.name == name))
+    if plugin_id is None:
+        raise HTTPException(status_code=404, detail=f"Плагин '{name}' не найден")
+
+    plugin_version = db.scalar(
+        select(PluginVersion).where(
+            PluginVersion.plugin_id == plugin_id,
+            PluginVersion.version == version,
+        )
+    )
+    if plugin_version is None:
+        raise HTTPException(
+            status_code=404, detail=f"Версия '{version}' плагина '{name}' не найдена"
+        )
+    return plugin_version
+
+
+@router.get("/api/plugins/{name}/download")
+def download_plugin(
+    name: str, db: Annotated[Session, Depends(db_session_or_503)]
+) -> StreamingResponse:
+    """Download the last-added stored manifest as a small, manifest-only ZIP archive.
+
+    The selected version is the row with the greatest ``PluginVersion.id``. This
+    reflects insertion order in the database; it is not a semver or release-date
+    comparison and does not promise the latest upstream release.
+    """
+    plugin = db.scalar(select(Plugin).where(Plugin.name == name))
+    if plugin is None:
+        raise HTTPException(status_code=404, detail=f"Плагин '{name}' не найден")
+
+    version = db.scalar(
+        select(PluginVersion)
+        .where(PluginVersion.plugin_id == plugin.id)
+        .order_by(PluginVersion.id.desc())
+        .limit(1)
+    )
+    if version is None:
+        raise HTTPException(status_code=404, detail=f"У плагина '{name}' нет версий")
+
+    archive = BytesIO()
+    with ZipFile(archive, mode="w", compression=ZIP_DEFLATED) as zip_file:
+        zip_file.writestr(
+            "manifest.json",
+            json.dumps(version.manifest_raw, ensure_ascii=False, indent=2) + "\n",
+        )
+    archive.seek(0)
+
+    # Keep the legacy filename ASCII and safe for all header values.
+    safe_name = "".join(
+        character if character.isascii() and (character.isalnum() or character in "._-") else "_"
+        for character in name
+    ).strip(".")[: MAX_DOWNLOAD_FILENAME_LENGTH - len(".zip")] or "plugin"
+    filename = f"{safe_name}.zip"
+    content_disposition = (
+        f'attachment; filename="{filename}"; filename*=UTF-8\'\'{quote(filename, safe="")}'
+    )
+    return StreamingResponse(
+        iter((archive.getvalue(),)),
+        media_type="application/zip",
+        headers={"Content-Disposition": content_disposition},
+    )
+
+
 @router.get("/api/collections", response_model=list[CollectionOut])
-def list_collections(db: Annotated[Session, Depends(db_session_or_503)]) -> list[Collection]:
-    return list(db.scalars(select(Collection).order_by(Collection.name)).all())
+def list_collections(
+    db: Annotated[Session, Depends(db_session_or_503)],
+) -> list[CollectionOut]:
+    collections = db.scalars(
+        select(Collection)
+        .options(selectinload(Collection.items).selectinload(CollectionItem.plugin))
+        .order_by(Collection.name)
+    ).all()
+    return [
+        CollectionOut(
+            id=collection.id,
+            name=collection.name,
+            description=collection.description,
+            created_at=collection.created_at,
+            plugins=[item.plugin.name for item in collection.items],
+        )
+        for collection in collections
+    ]
 
 
 def create_app() -> FastAPI:

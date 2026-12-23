@@ -19,10 +19,27 @@ The core app discovers plugins from `plugins/`, starts them as child Python proc
 
 ## Requirements
 
-- Windows
+- Windows or Linux for the desktop build (see platform status below)
 - Node.js 18+
 - Rust stable
 - Python 3.10+ available as `python` in PATH
+
+### Platform status
+
+- **Windows:** the desktop core is the primary target. CI is configured to run
+  `cargo check --all-targets` and the Rust tests on Windows. Plugin processes use the
+  Windows-only `CREATE_NO_WINDOW` flag.
+- **Linux:** CI is configured to check and test the Rust core with the Tauri Linux system dependencies.
+  The Linux desktop runtime and plugin process integration are **not yet confirmed by runtime
+  testing**, so this does not claim a fully working Linux release.
+- **macOS and mobile targets:** not validated by this project CI.
+
+On Linux, install the Tauri prerequisites before building:
+
+```bash
+sudo apt-get install build-essential curl wget file libssl-dev libxdo-dev \
+  libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev
+```
 
 ## Install
 
@@ -56,6 +73,12 @@ Or directly:
 cargo check --manifest-path src-tauri\Cargo.toml
 ```
 
+For the same all-targets Rust check used by CI, run from the project root:
+
+```bash
+cargo check --manifest-path src-tauri/Cargo.toml --all-targets
+```
+
 Do not run plain `cargo check` from the root folder, because `Cargo.toml` is inside `src-tauri/`.
 
 ## Build
@@ -75,6 +98,8 @@ Omni/
   shared/omni_sdk/        Python SDK for plugins
 ```
 
+For the local desktop request path and the separation from the remote HTTP/MCP service, see [Architecture](docs/ARCHITECTURE.md).
+
 ## Omni Hub (service)
 
 Omni Hub is a separate, read-only HTTP registry for discovering Omni plugins and their versions.
@@ -92,13 +117,24 @@ Interactive API documentation is available at `/docs` and `/redoc`.
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/health` | Liveness check |
-| GET | `/api/plugins` | List/search plugins; filter by `type`, sort by `name` (default), `display_name`, or `created_at`; paginate with `limit` and `offset` |
+| GET | `/api/plugins` | List/search plugins; filter by `type`, sort by `name` (default), `display_name`, or `created_at`; paginate with `limit` and `offset`; `X-Total-Count` reports the matching total before pagination |
 | GET | `/api/stats` | Get total plugins, versions, collections, and plugin counts by type |
 | GET | `/api/plugins/{name}` | Plugin details and versions |
 | GET | `/api/plugins/{name}/versions` | Plugin versions |
-| GET | `/api/collections` | Collections |
+| GET | `/api/plugins/{name}/versions/{version}` | Specific plugin version |
+| GET | `/api/plugins/{name}/download` | Download the last-added stored manifest as a metadata-only ZIP |
+| GET | `/api/collections` | Collections with their plugin names |
 
 Plugin records are populated by the importer; write endpoints are not part of this phase.
+The `X-Total-Count` response header adds the matching-plugin total without changing the existing
+JSON-array response body.
+
+The download
+archive contains only `manifest.json`, because the read-only Hub stores manifests and metadata rather than
+plugin source files. It is therefore not a complete executable plugin package; the downloaded manifest must
+be combined with the plugin files separately. If several versions are stored, the endpoint selects the
+`PluginVersion` row with the greatest `id` (the last version inserted into the database). This is not
+necessarily the greatest semver, the most recently updated record, or the latest upstream release.
 
 ### Public deployment
 
@@ -172,6 +208,20 @@ if __name__ == "__main__":
     Plugin().run()
 ```
 
+For a complete walkthrough with a runnable form-based example and test request, see [Create your first Omni plugin](docs/PLUGIN_GUIDE.md).
+
+## Desktop plugin version API
+
+The Tauri `plugin_version` command returns the `version` from a plugin's `manifest.json` by its exact
+manifest name. Discover plugins first with `list_plugins`; an unknown name resolves to `null` rather
+than an error:
+
+```javascript
+await invoke("list_plugins");
+const version = await invoke("plugin_version", { name: "my_plugin" });
+// version is a string such as "0.1.0", or null when no discovered plugin has that name.
+```
+
 ## Runtime Notes
 
 - Generated folders such as `node_modules/`, `src-tauri/target/`, `__pycache__/`, plugin `downloads/`, and plugin `data/` are ignored by git.
@@ -183,9 +233,11 @@ if __name__ == "__main__":
 Omni is open to first-time contributors. The repository keeps a list of small, real tasks that anyone
 can pick up - including people who have never opened a pull request before.
 
+- [Project roadmap](docs/ROADMAP.md) - milestone scope, completion criteria, and what may come next.
 - [Tasks for new contributors](docs/JUNIOR_TASKS.md) - 23 tasks, from a glossary to a new API endpoint.
 - [Contributing guide](CONTRIBUTING.md) - the whole flow: local setup, branch, pull request, review.
 - [Project glossary](docs/GLOSSARY.md) - plain-language definitions of the terms used across Omni.
+- [Plugin types](docs/PLUGIN_TYPES.md) - the four manifest types, current UI and startup behavior, and real examples.
 - [Start here issue](https://github.com/Fall1ar/Omni/issues/2) - if you do not know which task to take.
 
 The labels do the sorting: `good first issue`, `junior`, `difficulty: easy|medium|hard` and `area: docs|hub|core|frontend`.

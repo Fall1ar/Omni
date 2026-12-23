@@ -31,9 +31,17 @@ alembic -c hub/alembic.ini upgrade head
 # 3. Import plugin metadata into the database
 python -m app.importer --plugins-dir plugins
 
+# Or import metadata for one plugin from a direct HTTP(S) manifest URL
+python -m app.importer --manifest-url https://example.org/plugins/example/manifest.json
+
 # 4. Start the development server
 uvicorn app.main:app --app-dir hub --reload
 ```
+
+`--plugins-dir` keeps its existing behavior. `--manifest-url` accepts one UTF-8 JSON manifest over HTTP(S),
+uses a 10-second request timeout, and limits the response to 1 MiB. Redirects are rejected; use the final
+manifest URL. URL import stores metadata only: it does not download or extract plugin ZIP packages, and it
+does not write the response to disk.
 
 Verify the server is up:
 
@@ -63,6 +71,12 @@ claude mcp add --transport http omni-hub https://<domain>/mcp
 
 Tools: `search_plugins`, `get_plugin`, `hub_stats`, `list_collections`. Set
 `MCP_ALLOWED_HOSTS` (comma separated) to restrict which Host headers are served.
+
+The REST endpoint `GET /api/plugins/{name}/download` returns a metadata-only ZIP containing only
+`manifest.json`. If several versions are stored, it selects the `PluginVersion` row with the greatest
+`id` (the last version inserted into the database). This is not necessarily the greatest semver, the most
+recently updated record, or the latest upstream release. The Hub stores manifests and metadata, not plugin
+source files, so this archive is not a complete executable plugin package.
 
 ## Deploy
 
