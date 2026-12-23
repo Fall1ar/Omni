@@ -96,9 +96,15 @@ Interactive API documentation is available at `/docs` and `/redoc`.
 | GET | `/api/stats` | Get total plugins, versions, collections, and plugin counts by type |
 | GET | `/api/plugins/{name}` | Plugin details and versions |
 | GET | `/api/plugins/{name}/versions` | Plugin versions |
+| GET | `/api/plugins/{name}/download` | Download the last-added stored manifest as a metadata-only ZIP |
 | GET | `/api/collections` | Collections |
 
-Plugin records are populated by the importer; write endpoints are not part of this phase.
+Plugin records are populated by the importer; write endpoints are not part of this phase. The download
+archive contains only `manifest.json`, because the read-only Hub stores manifests and metadata rather than
+plugin source files. It is therefore not a complete executable plugin package; the downloaded manifest must
+be combined with the plugin files separately. If several versions are stored, the endpoint selects the
+`PluginVersion` row with the greatest `id` (the last version inserted into the database). This is not
+necessarily the greatest semver, the most recently updated record, or the latest upstream release.
 
 ### Public deployment
 
