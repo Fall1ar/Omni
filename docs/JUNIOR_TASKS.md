@@ -7,12 +7,16 @@ by one person in a reasonable amount of time. Nothing here is busywork: each tas
 - 14 easy, 7 medium, 2 hard - the difficulty is in the label of every issue
 - Every issue has the files to look at, a hint, and a checklist that says when the task is finished
 
-**How to start:** read [CONTRIBUTING.md](../CONTRIBUTING.md), then comment on the issue you like.
-You can write in Russian, Kazakh or English - the answer comes in the same language.
+**How to start**
 
-**If you have never opened a pull request before:** take [#9](https://github.com/Fall1ar/Omni/issues/9) (the glossary),
-[#3](https://github.com/Fall1ar/Omni/issues/3) (the Russian README) or
-[#6](https://github.com/Fall1ar/Omni/issues/6) (the architecture diagram). They need no build, no code and no tests.
+1. Read [CONTRIBUTING.md](../CONTRIBUTING.md#1-find-a-task) for label meanings and the [project rules](../CONTRIBUTING.md#6-rules-of-the-road).
+2. Choose a task below, open its issue, and check that it is still open and nobody else has claimed it. This list is a catalog, not a live availability check.
+3. Comment on the issue with the task you want and your preferred language. Wait for the maintainer's confirmation before creating a branch or changing files.
+4. After confirmation, create a task-specific branch and open one pull request for that task; include `Closes #N` in the PR description. The full setup, testing, and PR checklist are in [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+You can write in Russian, Kazakh, or English; the maintainer will reply in the same language.
+
+**First pull request?** Start with an open issue labeled `good first issue` ([browse matching open issues](https://github.com/Fall1ar/Omni/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)). If none fits, look for an open `area: docs` issue marked `difficulty: easy`. Always check the issue status before commenting; tasks below may already be complete or claimed.
 
 ## A. Documentation - no code needed
 
@@ -71,12 +75,6 @@ Every issue has the same structure, so you always know what to do:
 3. **Hints** - the approach that usually works, and the traps.
 4. **Done when** - a checklist you can tick yourself.
 
-## Rules
+## Need help?
 
-- One task = one pull request.
-- Comment on the issue before you start, so two people do not do the same work.
-- Ask first on anything in the Rust core or the frontend.
-- The CI checks the Rust core, the hub tests, the migrations and the Docker build for you.
-- If you get stuck, comment. A half-finished pull request is welcome.
-
-The full guide is in [CONTRIBUTING.md](../CONTRIBUTING.md).
+Use [CONTRIBUTING.md](../CONTRIBUTING.md) for the full setup, coding rules, testing guidance, and pull request checklist. If a task is unclear or you get stuck, ask in its issue in Russian, Kazakh, or English; a small, clearly explained pull request is welcome.
