@@ -8,13 +8,12 @@
 
     claude mcp add --transport http omni-hub https://<домен>/mcp
 
-Защита от DNS rebinding включается, если задать MCP_ALLOWED_HOSTS
-через запятую — тогда сервер принимает только эти Host-заголовки.
+Проверка Host включена всегда. Без MCP_ALLOWED_HOSTS доступны только localhost
+и loopback-адреса на настроенном PORT; удалённые развёртывания задают точный список.
 """
 
 from __future__ import annotations
 
-import os
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
@@ -22,6 +21,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
+from app.config import Settings, parse_host_allowlist, parse_origin_allowlist, settings
 from app.db import SessionLocal
 from app.models import Collection, Plugin, PluginVersion
 
@@ -41,12 +41,22 @@ HUB_STATS = (
 LIST_COLLECTIONS = "Возвращает готовые подборки плагинов и сколько плагинов в каждой."
 
 
-def transport_security() -> TransportSecuritySettings:
-    """Защита от DNS rebinding включается только при явном списке хостов."""
-    allowed = [host.strip() for host in os.environ.get("MCP_ALLOWED_HOSTS", "").split(",") if host.strip()]
+def transport_security(config: Settings | None = None) -> TransportSecuritySettings:
+    """Restrict MCP to local hosts by default; remote hosts require explicit configuration."""
+    config = config or settings
+    allowed = parse_host_allowlist(config.mcp_allowed_hosts)
+    if not allowed:
+        local_hosts = ("localhost", "127.0.0.1", "[::1]")
+        allowed = [
+            entry
+            for host in local_hosts
+            for entry in (host, f"{host}:{config.port}")
+        ]
+    origins = parse_origin_allowlist(config.mcp_allowed_origins, "MCP_ALLOWED_ORIGINS")
     return TransportSecuritySettings(
-        enable_dns_rebinding_protection=bool(allowed),
+        enable_dns_rebinding_protection=True,
         allowed_hosts=allowed,
+        allowed_origins=origins,
     )
 
 

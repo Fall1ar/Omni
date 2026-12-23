@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import mcp_server
+from app.config import settings
 from app.db import get_db
 from app.main import create_app
 from app.models import Plugin, PluginVersion
@@ -67,6 +68,10 @@ def _call(client: TestClient, session_id: str, tool: str, arguments: dict[str, A
 @pytest.fixture
 def mcp_client(db_session: Session, monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient, None, None]:
     """Клиент с MCP-эндпоинтом, подключённым к тестовой базе."""
+    monkeypatch.setattr(settings, "mcp_allowed_hosts", "localhost:8000")
+    monkeypatch.setattr(settings, "mcp_allowed_origins", "https://mcp.example")
+    monkeypatch.setattr(settings, "hub_cors_origins", "https://rest.example")
+    monkeypatch.setattr(settings, "port", 8000)
     factory = sessionmaker(bind=db_session.get_bind(), autoflush=False, autocommit=False)
     monkeypatch.setattr(mcp_server, "SessionLocal", factory)
 
@@ -75,7 +80,7 @@ def mcp_client(db_session: Session, monkeypatch: pytest.MonkeyPatch) -> Generato
 
     application = create_app()
     application.dependency_overrides[get_db] = override_get_db
-    with TestClient(application) as client:
+    with TestClient(application, base_url="http://localhost:8000") as client:
         yield client
     application.dependency_overrides.clear()
 
@@ -103,6 +108,63 @@ def test_mcp_initialize(mcp_client: TestClient) -> None:
     result = _payload(response)["result"]
     assert result["serverInfo"]["name"] == "omni-hub"
     assert "search_plugins" in (result.get("instructions") or "")
+
+
+def test_mcp_host_and_origin_allowlists_are_enforced(mcp_client: TestClient) -> None:
+    untrusted_host = mcp_client.post(
+        "/mcp",
+        json=INIT,
+        headers={**HDR, "Host": "attacker.example", "Origin": "https://mcp.example"},
+    )
+    assert untrusted_host.status_code == 421
+
+    untrusted_origin = mcp_client.post(
+        "/mcp",
+        json=INIT,
+        headers={**HDR, "Host": "localhost:8000", "Origin": "https://attacker.example"},
+    )
+    assert untrusted_origin.status_code == 403
+
+    trusted_request = mcp_client.post(
+        "/mcp",
+        json=INIT,
+        headers={**HDR, "Host": "localhost:8000", "Origin": "https://mcp.example"},
+    )
+    assert trusted_request.status_code == 200
+    assert "access-control-allow-origin" not in trusted_request.headers
+
+
+def test_rest_cors_is_exact_and_does_not_apply_to_mcp_or_block_rest(
+    mcp_client: TestClient,
+) -> None:
+    preflight = mcp_client.options(
+        "/api/plugins",
+        headers={
+            "Origin": "https://rest.example",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert preflight.status_code == 200
+    assert preflight.headers["access-control-allow-origin"] == "https://rest.example"
+    assert "access-control-allow-credentials" not in preflight.headers
+
+    denied_preflight = mcp_client.options(
+        "/api/plugins",
+        headers={
+            "Origin": "https://attacker.example",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert denied_preflight.status_code == 400
+    assert "access-control-allow-origin" not in denied_preflight.headers
+
+    rest_response = mcp_client.get(
+        "/api/stats",
+        headers={"Host": "attacker.example", "Origin": "https://mcp.example"},
+    )
+    assert rest_response.status_code == 200
+    assert "access-control-allow-origin" not in rest_response.headers
 
 
 def test_mcp_lists_tools(mcp_client: TestClient) -> None:

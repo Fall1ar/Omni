@@ -1,11 +1,11 @@
-export function createLayoutMount({ root, app, moves }) {
+export function createLayoutMount({ root, app, moves, document: documentRef = globalThis.document }) {
     const placeholders = new Map();
 
     return {
         mount() {
             for (const [element, destination] of moves) {
                 if (!element || !destination || placeholders.has(element)) continue;
-                const placeholder = document.createComment(`restore ${element.id || element.className}`);
+                const placeholder = documentRef.createComment(`restore ${element.id || element.className}`);
                 element.parentNode.insertBefore(placeholder, element);
                 placeholders.set(element, placeholder);
                 destination.appendChild(element);

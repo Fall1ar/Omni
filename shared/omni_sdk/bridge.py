@@ -49,11 +49,26 @@ class OmniBridge:
                 self.log("error", f"Invalid JSON from core: {e}")
                 continue
 
+            if not isinstance(msg, dict):
+                self.log("warn", "Invalid message from core: expected a JSON object")
+                continue
+
             msg_type = msg.get("type", "")
-            msg_id = msg.get("id")
 
             if msg_type == "request":
-                self._handle_request(msg_id, msg.get("method", ""), msg.get("params", {}))
+                msg_id = msg.get("id")
+                method = msg.get("method")
+                params = msg.get("params", {})
+                if not isinstance(msg_id, str) or not msg_id.strip():
+                    self.log("warn", "Invalid request from core: missing or empty id")
+                    continue
+                if not isinstance(method, str) or not method.strip():
+                    self.log("warn", f"Invalid request {msg_id}: missing or empty method")
+                    continue
+                if not isinstance(params, dict):
+                    self.log("warn", f"Invalid request {msg_id}: params must be an object")
+                    continue
+                self._handle_request(msg_id, method, params)
             else:
                 self.log("warn", f"Unknown message type: {msg_type}")
 

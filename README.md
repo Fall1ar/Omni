@@ -177,6 +177,24 @@ if __name__ == "__main__":
 - Plugin code should stay inside plugins. The Rust core starts, stops, tracks, imports, exports, and routes messages.
 - Plugin Hub can create a plugin template archive in the Downloads folder.
 
+### Packaged plugin storage
+
+Development builds use the repository's `plugins/` and `shared/` folders. Packaged builds bundle
+those folders as read-only seed resources, then place runnable copies under Tauri's app-specific
+user data directory (`plugins/` and `shared/`). Plugins run from the writable user-data copy, so
+plugins that keep data or downloads beside `__file__` continue to work.
+
+On first startup, each bundled plugin directory is copied only when its destination is absent. An
+existing plugin directory is preserved as-is, including imported or user-modified content; an
+existing non-directory at a seed name is left untouched and logged as a conflict. The `shared/`
+seed is copied only when the user-data `shared/` directory is absent; an existing directory is
+preserved entirely. Resource files are never used as writable storage.
+
+This is initial seeding, not an update or migration mechanism: later bundled changes are not merged
+into existing user-data plugin or shared directories, and the app does not automatically replace
+or remove them. Back up and manage those copies explicitly. Python remains an external prerequisite
+available as `python` in `PATH`; Omni does not bundle Python or install plugin packages automatically.
+
 ## Contributing
 
 Omni is open to first-time contributors. The repository keeps a list of small, real tasks that anyone

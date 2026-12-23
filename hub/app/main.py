@@ -10,7 +10,10 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
+from starlette.middleware.cors import CORSMiddleware
+from starlette.types import ASGIApp, Receive, Scope, Send
 
+from app.config import parse_origin_allowlist, settings
 from app.db import get_db
 from app.mcp_server import build_server, transport_security
 from app.models import Collection, Plugin, PluginVersion
@@ -25,6 +28,27 @@ LANDING_CANDIDATES = (
     HUB_DIR / "site" / "index.html",
     HUB_DIR.parent / "site" / "index.html",
 )
+
+
+class RestCorsMiddleware:
+    """Apply configured CORS policy to REST API routes without wrapping MCP."""
+
+    def __init__(self, app: ASGIApp, allowed_origins: list[str]) -> None:
+        self.app = app
+        self.cors_app = CORSMiddleware(
+            app,
+            allow_origins=allowed_origins,
+            allow_methods=["GET"],
+            allow_headers=["Accept", "Content-Type"],
+            allow_credentials=False,
+        )
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        path = scope.get("path", "")
+        if scope["type"] == "http" and (path == "/api" or path.startswith("/api/")):
+            await self.cors_app(scope, receive, send)
+        else:
+            await self.app(scope, receive, send)
 
 
 def _landing_page() -> str | None:
@@ -160,6 +184,10 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     application.include_router(router)
+    application.add_middleware(
+        RestCorsMiddleware,
+        allowed_origins=parse_origin_allowlist(settings.hub_cors_origins, "HUB_CORS_ORIGINS"),
+    )
     # MCP-эндпоинт монтируется последним, чтобы REST-маршруты выше имели приоритет.
     application.mount(
         "/",

@@ -727,3 +727,404 @@ body[data-theme="studio"] :focus-visible {
         grid-template-columns: 1fr;
     }
 }
+
+body[data-theme="studio"] {
+    background: linear-gradient(145deg, var(--bg-primary), var(--bg-secondary));
+}
+
+body[data-theme="studio"] .studio-shell {
+    height: 100dvh;
+    grid-template-columns: 228px minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px;
+}
+
+body[data-theme="studio"] .studio-shell__main {
+    grid-template-rows: 68px minmax(0, 1fr);
+    gap: 14px;
+}
+
+body[data-theme="studio"] .studio-nav {
+    gap: 7px;
+    padding: 20px 12px 12px;
+    border-radius: 13px;
+    background: var(--bg-secondary);
+    box-shadow: none;
+}
+
+body[data-theme="studio"] .studio-nav__brand {
+    margin-bottom: 18px;
+}
+
+body[data-theme="studio"] .studio-nav__section {
+    margin-bottom: 7px;
+}
+
+body[data-theme="studio"] .studio-nav__item {
+    min-height: 41px;
+    border-radius: 8px;
+}
+
+body[data-theme="studio"] .studio-nav__item--active {
+    border-color: var(--border-accent);
+    background: var(--bg-accent);
+}
+
+body[data-theme="studio"] .studio-nav__footer {
+    border-top-color: var(--border);
+}
+
+body[data-theme="studio"] .studio-topbar {
+    min-height: 68px;
+    padding: 10px 20px;
+    border-radius: 11px;
+    box-shadow: none;
+}
+
+body[data-theme="studio"] .studio-topbar__mark {
+    width: 42px;
+    height: 42px;
+    border-color: var(--border-accent);
+    border-radius: 10px;
+    background: var(--bg-accent);
+}
+
+body[data-theme="studio"] .studio-topbar__eyebrow {
+    font-size: 9px;
+    letter-spacing: 0.16em;
+}
+
+body[data-theme="studio"] .studio-topbar__page h1 {
+    font-size: 19px;
+}
+
+body[data-theme="studio"] .studio-topbar__button {
+    min-height: 38px;
+    border-radius: 8px;
+}
+
+body[data-theme="studio"] .studio-shell__stage {
+    overflow: auto;
+}
+
+body[data-theme="studio"] .studio-home {
+    gap: 14px;
+    padding: 2px 2px 16px;
+}
+
+body[data-theme="studio"] .studio-home__welcome {
+    position: relative;
+    min-height: 156px;
+    padding: 24px 28px;
+    border-color: var(--border-accent);
+    border-radius: 12px;
+    background: linear-gradient(115deg, var(--bg-secondary) 5%, var(--bg-accent) 150%);
+}
+
+body[data-theme="studio"] .studio-home__welcome::after {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 4px;
+    height: 62%;
+    border-radius: 4px 0 0 4px;
+    background: var(--accent);
+    content: "";
+}
+
+body[data-theme="studio"] .studio-home__welcome h2 {
+    font-size: clamp(24px, 3vw, 34px);
+    letter-spacing: -0.05em;
+}
+
+body[data-theme="studio"] .studio-home__welcome > div:first-child > p:last-child {
+    font-size: 12px;
+}
+
+body[data-theme="studio"] .studio-home__welcome-actions {
+    gap: 9px;
+}
+
+body[data-theme="studio"] .studio-home__welcome-actions .btn {
+    min-height: 38px;
+    padding-inline: 13px;
+    border-radius: 8px;
+    font-size: 12px;
+}
+
+body[data-theme="studio"] .studio-home__stats {
+    gap: 12px;
+}
+
+body[data-theme="studio"] .studio-stat {
+    min-height: 98px;
+    padding: 17px 18px;
+    border-radius: 10px;
+    background: var(--bg-secondary);
+}
+
+body[data-theme="studio"] .studio-stat > span {
+    font-size: 11px;
+}
+
+body[data-theme="studio"] .studio-stat strong {
+    font-size: 31px;
+}
+
+body[data-theme="studio"] .studio-stat small {
+    font-size: 10px;
+}
+
+body[data-theme="studio"] .studio-stat--active {
+    border-color: var(--border-accent);
+    background: var(--bg-accent);
+}
+
+body[data-theme="studio"] .studio-home__sections {
+    grid-template-columns: minmax(0, 1.4fr) minmax(220px, 0.8fr);
+    gap: 12px;
+}
+
+body[data-theme="studio"] .studio-panel {
+    padding: 17px;
+    border-radius: 10px;
+    background: var(--bg-secondary);
+}
+
+body[data-theme="studio"] .studio-panel__header {
+    margin-bottom: 15px;
+}
+
+body[data-theme="studio"] .studio-panel__header h3 {
+    font-size: 16px;
+    letter-spacing: -0.02em;
+}
+
+body[data-theme="studio"] .studio-plugin-grid {
+    gap: 9px;
+}
+
+body[data-theme="studio"] .studio-plugin {
+    min-height: 62px;
+    padding: 10px;
+    border-radius: 8px;
+    background: var(--bg-primary);
+}
+
+body[data-theme="studio"] .studio-plugin__info strong {
+    font-size: 11px;
+}
+
+body[data-theme="studio"] .studio-plugin__info small {
+    color: var(--text-secondary);
+    font-size: 9px;
+}
+
+body[data-theme="studio"] .studio-plugin__action {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+}
+
+body[data-theme="studio"] .studio-empty {
+    min-height: 150px;
+    padding: 16px;
+    border: 1px dashed var(--border-accent);
+    border-radius: 9px;
+}
+
+body[data-theme="studio"] .studio-activity__item {
+    gap: 10px;
+    padding: 11px 0;
+}
+
+body[data-theme="studio"] .studio-activity__marker {
+    width: 7px;
+    height: 7px;
+}
+
+body[data-theme="studio"] .studio-activity__message {
+    color: var(--text-secondary);
+    font-size: 10px;
+}
+
+body[data-theme="studio"] .studio-activity__item time {
+    font-size: 9px;
+}
+
+body[data-theme="studio"] .workspace {
+    min-height: 0;
+    gap: 14px;
+}
+
+body[data-theme="studio"] .sidebar {
+    width: min(280px, 34%);
+    border-radius: 10px;
+}
+
+body[data-theme="studio"] .plugin-card {
+    min-height: 58px;
+    border-color: var(--border);
+    background: var(--bg-primary);
+}
+
+body[data-theme="studio"] .console,
+body[data-theme="studio"] .send-panel {
+    border-radius: 10px;
+}
+
+body[data-theme="studio"] .task-manager {
+    padding: 4px;
+}
+
+body[data-theme="studio"] .tm-titlebar,
+body[data-theme="studio"] .tm-toolbar {
+    background: var(--bg-surface);
+}
+
+body[data-theme="studio"] .plugin-hub {
+    border-color: var(--border-accent);
+    background: var(--bg-secondary);
+}
+
+@media (max-width: 760px) {
+    body[data-theme="studio"] .studio-shell {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+        gap: 8px;
+        padding: 8px;
+    }
+
+    body[data-theme="studio"] .studio-shell__main {
+        min-height: 0;
+        grid-template-rows: 58px minmax(0, 1fr);
+        gap: 9px;
+    }
+
+    body[data-theme="studio"] .studio-nav {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+        padding: 7px;
+    }
+
+    body[data-theme="studio"] .studio-nav__brand {
+        width: 100%;
+        min-height: 25px;
+        justify-content: flex-start;
+        margin: 0;
+        padding: 0 6px;
+    }
+
+    body[data-theme="studio"] .studio-nav__brand strong,
+    body[data-theme="studio"] .studio-nav__brand small {
+        display: initial;
+    }
+
+    body[data-theme="studio"] .studio-nav__brand > span {
+        font-size: 19px;
+    }
+
+    body[data-theme="studio"] .studio-nav__section,
+    body[data-theme="studio"] .studio-nav__plugins,
+    body[data-theme="studio"] .studio-nav__spacer,
+    body[data-theme="studio"] .studio-nav__footer {
+        display: none;
+    }
+
+    body[data-theme="studio"] .studio-nav__item {
+        width: auto;
+        min-height: 34px;
+        flex: 1 1 100px;
+        justify-content: center;
+        padding: 0 7px;
+        font-size: 11px;
+    }
+
+    body[data-theme="studio"] .studio-nav__item > span {
+        font-size: 15px;
+    }
+
+    body[data-theme="studio"] .studio-home__welcome {
+        min-height: 0;
+        padding: 20px;
+    }
+
+    body[data-theme="studio"] .studio-home__sections {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    body[data-theme="studio"] .studio-panel--activity {
+        min-height: 150px;
+    }
+
+    body[data-theme="studio"] .workspace {
+        flex-direction: column;
+    }
+
+    body[data-theme="studio"] .sidebar {
+        width: 100%;
+        max-height: min(200px, 28vh);
+    }
+}
+
+@media (max-width: 520px) {
+    body[data-theme="studio"] .studio-shell__main {
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    body[data-theme="studio"] .studio-topbar {
+        min-height: 54px;
+        padding: 7px 10px;
+    }
+
+    body[data-theme="studio"] .studio-topbar__mark {
+        display: none;
+    }
+
+    body[data-theme="studio"] .studio-topbar__button {
+        min-width: 34px;
+        padding-inline: 8px;
+    }
+
+    body[data-theme="studio"] .studio-home__welcome {
+        gap: 14px;
+        padding: 17px;
+    }
+
+    body[data-theme="studio"] .studio-home__welcome-actions {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    body[data-theme="studio"] .studio-home__welcome-actions .btn {
+        flex: 1 1 auto;
+    }
+
+    body[data-theme="studio"] .studio-home__stats {
+        gap: 6px;
+    }
+
+    body[data-theme="studio"] .studio-stat {
+        min-height: 76px;
+        gap: 4px;
+        padding: 9px;
+    }
+
+    body[data-theme="studio"] .studio-stat > span {
+        font-size: 9px;
+    }
+
+    body[data-theme="studio"] .studio-stat strong {
+        font-size: 23px;
+    }
+
+    body[data-theme="studio"] .studio-stat small {
+        font-size: 8px;
+    }
+
+    body[data-theme="studio"] .studio-panel {
+        padding: 12px;
+    }
+}

@@ -5,3 +5,92 @@ body[data-theme="classic"] #classic-shell {
 body[data-theme="classic"] #classic-shell[hidden] {
     display: none !important;
 }
+
+body[data-theme="classic"] #classic-shell {
+    height: 100dvh;
+    background: transparent;
+}
+
+body[data-theme="classic"] .header {
+    border-radius: 10px;
+    box-shadow: none;
+}
+
+body[data-theme="classic"] .tabs-nav:not([hidden]) {
+    border-radius: 8px;
+}
+
+body[data-theme="classic"] .tab-btn--active {
+    border-bottom: 2px solid var(--accent);
+    border-radius: 7px;
+    background: var(--bg-accent);
+}
+
+body[data-theme="classic"] .sidebar {
+    border-radius: 10px;
+    box-shadow: none;
+}
+
+body[data-theme="classic"] .sidebar__header {
+    border-bottom: 1px solid var(--border);
+}
+
+body[data-theme="classic"] .plugin-card {
+    border-color: var(--border);
+}
+
+body[data-theme="classic"] .console,
+body[data-theme="classic"] .send-panel {
+    border-radius: 10px;
+    box-shadow: none;
+}
+
+body[data-theme="classic"] .task-manager__header {
+    gap: 16px;
+    flex-wrap: wrap;
+    padding-bottom: 14px;
+}
+
+body[data-theme="classic"] .task-manager__title {
+    font-size: 20px;
+    letter-spacing: -0.035em;
+}
+
+body[data-theme="classic"] .task-manager__stats {
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+body[data-theme="classic"] .stat {
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--bg-secondary);
+}
+
+body[data-theme="classic"] .task-manager__table {
+    border-radius: 10px;
+}
+
+body[data-theme="classic"] .tm-table th {
+    background: var(--bg-secondary);
+}
+
+@media (max-width: 600px) {
+    body[data-theme="classic"] .header__logo {
+        flex: 1 1 120px;
+    }
+
+    body[data-theme="classic"] .header__actions .btn {
+        min-width: 34px;
+        padding: 6px 8px;
+    }
+
+    body[data-theme="classic"] .task-manager {
+        padding: 5px;
+    }
+
+    body[data-theme="classic"] .task-manager__stats {
+        width: 100%;
+    }
+}

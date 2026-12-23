@@ -7,7 +7,9 @@
     "dev": "tauri dev",
     "build": "tauri build",
     "check": "cargo check --manifest-path src-tauri/Cargo.toml",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "test": "node --test",
+    "check:assets": "node scripts/check-frontend-assets.js"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"

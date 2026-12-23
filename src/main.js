@@ -2,6 +2,9 @@ import { classicLayout, themeDefinition as classicTheme } from "./themes/classic
 import { workbenchLayout, themeDefinition as workbenchTheme, bindWorkbenchActions, updateWorkbenchNavigation } from "./themes/workbench/layout.js";
 import { studioLayout, themeDefinition as studioTheme, bindStudioActions, updateStudioNavigation as updateStudioLayoutNavigation, renderStudioHome as renderStudioLayoutHome } from "./themes/studio/layout.js";
 import { themeColorKeys as THEME_COLOR_KEYS } from "./themes/theme-schema.js";
+import { createPluginStatePipeline } from "./plugin-state.js";
+import { createPluginRequestBroker } from "./plugin-requests.js";
+import { createGenericAppHost, selectAppPluginHost } from "./generic-app-host.js";
 
 // main.js — shared application logic for Omni Plugin Manager
 
@@ -55,8 +58,14 @@ let activeTheme = null;
 let customThemes = [];
 let customThemeSequence = 0;
 let previousThemeFocus = null;
-const scriptRunnerRequests = new Map();
-const scriptRunnerEarlyResults = new Map();
+let currentWorkerSchemaKey = null;
+const pluginState = createPluginStatePipeline({
+    listPlugins: () => invoke("list_plugins"),
+    onChange: renderPluginState
+});
+const pluginRequests = createPluginRequestBroker({
+    send: (name, method, params) => invoke("send_to_plugin", { name, method, params })
+});
 
 const THEME_STORAGE_KEY = "omni.theme-settings.v1";
 const BUILT_IN_THEMES = [classicTheme, workbenchTheme, studioTheme];
@@ -406,29 +415,59 @@ window.Omni = {
 
 // ── Plugin List ───────────────────────────────────────────────────────────────
 
-async function refreshPlugins() {
+async function refreshPlugins(options = {}) {
+    const quiet = options?.quiet === true;
     try {
-        plugins = await invoke("list_plugins");
-        renderPlugins();
-        updateSendPanel();
-        updateUIPluginTabs();
-        renderStudioHome();
-        appendLog("system", "info", `Discovered ${plugins.length} plugin(s)`);
+        const result = await pluginState.refresh();
+        if (!result.applied) return false;
+        if (!quiet) appendLog("system", "info", `Discovered ${plugins.length} plugin(s)`);
+        return true;
     } catch (err) {
-        appendLog("system", "error", `Failed to discover plugins: ${err}`);
+        if (!quiet) appendLog("system", "error", `Failed to discover plugins: ${err}`);
+        return false;
     }
 }
 
+function renderPluginState() {
+    plugins = pluginState.plugins;
+    for (const plugin of plugins) {
+        if (isPluginRunning(plugin)) {
+            if (!pluginStartTimes[plugin.name]) pluginStartTimes[plugin.name] = Date.now();
+        } else {
+            delete pluginStartTimes[plugin.name];
+        }
+    }
+    renderPlugins();
+    updateSendPanel();
+    updateUIPluginTabs();
+    renderStudioHome();
+    if (currentTab === "task-manager") updateTaskManager();
+}
+
 function renderPlugins() {
+    const scan = pluginState.scan;
+    btnRefresh.disabled = scan.loading;
+    btnRefresh.setAttribute("aria-busy", String(scan.loading));
+
+    const scanStatus = scan.loading
+        ? '<div class="plugin-list__status" role="status">Scanning plugins…</div>'
+        : scan.error
+            ? `<div class="plugin-list__status plugin-list__status--error" role="alert">${escapeHtml(scan.error)} <button class="btn btn--ghost btn--small" type="button" data-retry-scan>Retry</button></div>`
+            : "";
+
     if (plugins.length === 0) {
-        pluginListEl.innerHTML = '<div class="plugin-list__empty">No plugins found</div>';
+        const emptyText = scan.error ? "Could not load plugins." : scan.loading ? "Scanning plugins…" : "No plugins found";
+        pluginListEl.innerHTML = `<div class="plugin-list__empty">${emptyText}</div>${scanStatus}`;
         return;
     }
 
     const html = plugins.map((p) => {
         const isRunning = p.state === "ready" || p.state === "spawned" || p.state === "busy";
+        const operation = pluginState.getOperation(p.name);
+        const isBusy = operation?.status === "starting" || operation?.status === "stopping";
         const icon = getPluginIcon(p);
         const displayName = p.display_name || formatPluginName(p.name);
+        const action = isRunning ? "stop" : "start";
 
         return `
             <div class="plugin-card ${isRunning ? 'plugin-card--active' : ''}" 
@@ -437,18 +476,20 @@ function renderPlugins() {
                 <div class="plugin-card__icon">${icon}</div>
                 <div class="plugin-card__info">
                     <div class="plugin-card__name">${escapeHtml(displayName)}</div>
-                    <div class="plugin-card__type">${escapeHtml(p.type || 'worker')}</div>
+                    <div class="plugin-card__type">${escapeHtml(p.type || 'worker')} · ${escapeHtml(p.state || "unknown")}</div>
+                    ${operation ? `<div class="plugin-card__type plugin-card__operation">${operation.status === "error" ? `Retry: ${escapeHtml(operation.error)}` : escapeHtml(operation.status)}</div>` : ""}
                 </div>
                 <button class="btn ${isRunning ? 'btn--stop' : 'btn--start'} btn--icon" 
-                        data-action="${isRunning ? 'stop' : 'start'}" 
+                        data-action="${action}"
                         data-name="${escapeAttr(p.name)}"
+                        ${isBusy ? "disabled" : ""}
                         title="${isRunning ? 'Stop' : 'Start'}">
-                    ${isRunning ? '⏹' : '▶'}
+                    ${isBusy ? "…" : isRunning ? '⏹' : '▶'}
                 </button>
             </div>`;
     }).join("");
     
-    pluginListEl.innerHTML = html;
+    pluginListEl.innerHTML = `${html}${scanStatus}`;
 }
 
 function formatPluginName(name) {
@@ -485,19 +526,29 @@ function updateSendPanel() {
     );
 
     if (servicePlugins.length === 0) {
-        sendPanelEl.hidden = true;
         currentWorkerPlugin = null;
+        currentWorkerSchemaKey = null;
+        schemaFieldsEl.replaceChildren();
+        sendPanelEl.hidden = true;
         return;
     }
 
     // Use the first running service plugin with ui_schema
+    const previousPluginName = currentWorkerPlugin?.name;
     currentWorkerPlugin = servicePlugins[0];
     sendPanelEl.hidden = false;
     sendPanelTitleEl.textContent = currentWorkerPlugin.display_name || currentWorkerPlugin.name;
-    renderSendPanelForm(currentWorkerPlugin.ui_schema);
+    const schemaKey = JSON.stringify(currentWorkerPlugin.ui_schema);
+    if (currentWorkerSchemaKey !== `${currentWorkerPlugin.name}:${schemaKey}`) {
+        currentWorkerSchemaKey = `${currentWorkerPlugin.name}:${schemaKey}`;
+        renderSendPanelForm(currentWorkerPlugin.ui_schema, previousPluginName === currentWorkerPlugin.name);
+    }
 }
 
-function renderSendPanelForm(schema) {
+function renderSendPanelForm(schema, preserveValues = false) {
+    const previousValues = preserveValues
+        ? new Map(Array.from(schemaFieldsEl.querySelectorAll("[data-field]"), input => [input.dataset.field, input.value]))
+        : new Map();
     const fields = schema.fields || [];
     schemaFieldsEl.innerHTML = fields.map((field) => {
         const name = field.name || "field";
@@ -518,6 +569,9 @@ function renderSendPanelForm(schema) {
             </label>`;
     }).join("");
 
+    for (const input of schemaFieldsEl.querySelectorAll("[data-field]")) {
+        if (previousValues.has(input.dataset.field)) input.value = previousValues.get(input.dataset.field);
+    }
     btnSchemaSubmit.textContent = schema.submit_button || "Submit";
 }
 
@@ -560,37 +614,53 @@ async function submitSendPanel() {
     }
 
     // Send to plugin
+    const pluginName = currentWorkerPlugin.name;
     try {
-        const requestId = await invoke("send_to_plugin", {
-            name: currentWorkerPlugin.name,
-            method,
-            params
-        });
-        appendLog(currentWorkerPlugin.name, "info", `→ ${method}() [${requestId.slice(0, 8)}...]`);
+        appendLog(pluginName, "info", `→ ${method}()`);
+        const result = await pluginRequests.request(pluginName, method, params);
+        appendLog(pluginName, "response", `← ${method}(): ${JSON.stringify(result)}`);
     } catch (err) {
-        appendLog(currentWorkerPlugin.name, "error", `Send failed: ${err}`);
+        appendLog(pluginName, "error", `Send failed: ${err}`);
     }
 }
 
 // ── Plugin Actions ────────────────────────────────────────────────────────────
 
 async function startPlugin(name) {
+    const token = pluginState.beginOperation(name, "start");
+    if (token === null) return false;
+
     try {
         await invoke("start_plugin", { name });
-        appendLog(name, "info", "Starting...");
-        setTimeout(refreshPlugins, 800);
+        pluginRequests.resumePlugin(name);
+        appendLog(name, "info", "Start requested; waiting for plugin state");
+        pluginState.operationSucceeded(name, token);
+        await refreshPlugins();
+        return true;
     } catch (err) {
+        pluginState.operationFailed(name, token, err);
         appendLog(name, "error", `Failed to start: ${err}`);
+        Omni.toast.error(`Failed to start ${name}: ${err}`);
+        return false;
     }
 }
 
 async function stopPlugin(name) {
+    const token = pluginState.beginOperation(name, "stop");
+    if (token === null) return false;
+
     try {
         await invoke("stop_plugin", { name });
-        appendLog(name, "info", "Stopped");
+        pluginRequests.rejectPlugin(name, "Plugin stopped");
+        appendLog(name, "info", "Stop requested; waiting for plugin state");
+        pluginState.operationSucceeded(name, token);
         await refreshPlugins();
+        return true;
     } catch (err) {
+        pluginState.operationFailed(name, token, err);
         appendLog(name, "error", `Failed to stop: ${err}`);
+        Omni.toast.error(`Failed to stop ${name}: ${err}`);
+        return false;
     }
 }
 
@@ -624,23 +694,18 @@ function escapeAttr(str) {
 
 listen("plugin-event", (event) => {
     const ev = event.payload;
+    pluginRequests.handleEvent(ev.plugin, ev);
 
     switch (ev.event_type) {
         case "ready":
+            pluginRequests.resumePlugin(ev.plugin);
+            pluginState.applyEvent(ev);
             appendLog(ev.plugin, "ready", "✓ Plugin is ready");
             refreshPlugins();
             break;
 
         case "response":
             appendLog(ev.plugin, "response", `← [${ev.data.id?.slice(0, 8)}...] ${JSON.stringify(ev.data.result)}`);
-            
-            const pendingRequest = scriptRunnerRequests.get(ev.data.id);
-            if (pendingRequest) {
-                scriptRunnerRequests.delete(ev.data.id);
-                pendingRequest.resolve(ev.data.result);
-            } else if (ev.plugin === "script_runner") {
-                scriptRunnerEarlyResults.set(ev.data.id, { result: ev.data.result });
-            }
 
             // Handle App plugin responses
             const plugin = plugins.find(p => p.name === ev.plugin);
@@ -652,24 +717,23 @@ listen("plugin-event", (event) => {
             break;
 
         case "error":
-            const failedRequest = scriptRunnerRequests.get(ev.data.id);
-            if (failedRequest) {
-                scriptRunnerRequests.delete(ev.data.id);
-                failedRequest.reject(new Error(ev.data.message));
-            } else if (ev.plugin === "script_runner" && ev.data.id) {
-                scriptRunnerEarlyResults.set(ev.data.id, { error: ev.data.message });
-            }
             appendLog(ev.plugin, "error", `✗ [${ev.data.id?.slice(0, 8) || "?"}] ${ev.data.message} (code: ${ev.data.code})`);
+            uiPluginInstances[ev.plugin]?.genericHost?.activity("error", ev.data.message || "Plugin error");
             break;
 
         case "log":
             appendLog(ev.plugin, ev.data.level || "info", ev.data.text);
+            uiPluginInstances[ev.plugin]?.genericHost?.activity(ev.data.level || "info", ev.data.text);
             if (ev.plugin === "script_runner") {
                 appendScriptRunnerOutput(ev.data.level || "info", ev.data.text);
             }
             break;
 
         case "state_changed":
+            pluginState.applyEvent(ev);
+            if (["dead", "stopped", "discovered"].includes(ev.data.state)) {
+                pluginRequests.rejectPlugin(ev.plugin, `Plugin entered ${ev.data.state} state`);
+            }
             appendLog(ev.plugin, "warn", `State → ${ev.data.state}`);
             refreshPlugins();
             break;
@@ -698,6 +762,11 @@ schemaFieldsEl.addEventListener("keydown", (e) => {
 });
 
 pluginListEl.addEventListener("click", (e) => {
+    if (e.target.closest("[data-retry-scan]")) {
+        refreshPlugins();
+        return;
+    }
+
     const btn = e.target.closest("[data-action]");
     if (!btn) return;
     
@@ -731,8 +800,10 @@ function switchTab(tabId) {
     document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.remove("tab-btn--active"));
     document.querySelectorAll(".tab-content").forEach(content => content.classList.remove("tab-content--active"));
 
-    const tabBtn = document.querySelector(`[data-tab="${tabId}"]`);
-    const tabContent = document.querySelector(`[data-tab-content="${tabId}"]`);
+    const tabBtn = Array.from(document.querySelectorAll("[data-tab]"))
+        .find(element => element.getAttribute("data-tab") === tabId);
+    const tabContent = Array.from(document.querySelectorAll("[data-tab-content]"))
+        .find(element => element.getAttribute("data-tab-content") === tabId);
     
     if (tabBtn) tabBtn.classList.add("tab-btn--active");
     if (tabContent) tabContent.classList.add("tab-content--active");
@@ -742,34 +813,33 @@ function switchTab(tabId) {
 }
 
 function updateUIPluginTabs() {
-    const appPlugins = plugins.filter(p => 
-        p.type === "app" && 
-        (p.state === "ready" || p.state === "spawned" || p.state === "busy")
-    );
+    const appPlugins = plugins.filter(plugin => plugin.type === "app");
+    const runningPlugins = appPlugins.filter(isPluginRunning);
 
-    // Show tabs only when there are running app plugins
-    tabsNavEl.hidden = appPlugins.length === 0 && activeTheme?.layout !== "workbench" && activeTheme?.layout !== "studio";
+    for (const plugin of runningPlugins) {
+        if (!uiPluginInstances[plugin.name]) createUIPluginTab(plugin);
+    }
 
-    // Remove old tabs
-    Array.from(tabsNavEl.querySelectorAll(".tab-btn")).forEach(btn => {
-        if (btn.getAttribute("data-tab") !== "console") btn.remove();
-    });
+    for (const [name, instance] of Object.entries(uiPluginInstances)) {
+        const plugin = appPlugins.find(item => item.name === name);
+        if (!plugin) continue;
+        instance.plugin = plugin;
+        instance.genericHost?.update(plugin, pluginState.getOperation(name));
+    }
 
-    const runningNames = appPlugins.map(p => p.name);
-    Object.keys(uiPluginInstances).forEach(name => {
-        if (!runningNames.includes(name)) {
-            const tabContent = document.querySelector(`[data-tab-content="${name}"]`);
-            if (tabContent) tabContent.remove();
-            delete uiPluginInstances[name];
-            if (currentTab === name) switchTab("console");
-        }
-    });
+    const hasRetainedTabs = Object.keys(uiPluginInstances).some(name => (
+        Array.from(tabsNavEl.querySelectorAll(".tab-btn")).some(button => button.dataset.tab === name)
+    ));
+    tabsNavEl.hidden = runningPlugins.length === 0 && !hasRetainedTabs
+        && activeTheme?.layout !== "workbench" && activeTheme?.layout !== "studio";
 
-    // Add new tabs
-    appPlugins.forEach(plugin => {
-        if (!document.querySelector(`[data-tab="${plugin.name}"]`)) {
+    for (const plugin of runningPlugins) {
+        const existingButton = Array.from(tabsNavEl.querySelectorAll(".tab-btn"))
+            .find(button => button.dataset.tab === plugin.name);
+        if (!existingButton) {
             const tabBtn = document.createElement("button");
             tabBtn.className = "tab-btn";
+            tabBtn.type = "button";
             tabBtn.setAttribute("data-tab", plugin.name);
             
             const tabText = document.createElement("span");
@@ -778,7 +848,7 @@ function updateUIPluginTabs() {
             
             const closeBtn = document.createElement("span");
             closeBtn.className = "tab-btn__close";
-            closeBtn.innerHTML = "×";
+            closeBtn.textContent = "×";
             closeBtn.addEventListener("click", (e) => {
                 e.stopPropagation();
                 stopPlugin(plugin.name);
@@ -788,11 +858,7 @@ function updateUIPluginTabs() {
             tabBtn.addEventListener("click", () => switchTab(plugin.name));
             tabsNavEl.appendChild(tabBtn);
         }
-
-        if (!document.querySelector(`[data-tab-content="${plugin.name}"]`)) {
-            createUIPluginTab(plugin);
-        }
-    });
+    }
 }
 
 function createUIPluginTab(plugin) {
@@ -800,32 +866,32 @@ function createUIPluginTab(plugin) {
         uiPluginInstances[plugin.name] = { searchResults: [], loading: false };
     }
 
-    if (plugin.name === "manga_viewer") {
+    const hostType = selectAppPluginHost(plugin);
+    if (hostType === "manga_viewer") {
         createMangaViewerTab(plugin);
-    } else if (plugin.name === "script_runner") {
+    } else if (hostType === "script_runner") {
         createScriptRunnerTab(plugin);
+    } else if (hostType === "generic") {
+        const genericHost = createGenericAppHost({
+            document,
+            plugin,
+            request: (name, method, params) => pluginRequests.request(name, method, params),
+            getOperation: () => pluginState.getOperation(plugin.name),
+            start: startPlugin,
+            stop: stopPlugin
+        });
+        uiPluginInstances[plugin.name] = {
+            ...uiPluginInstances[plugin.name],
+            plugin,
+            tabContent: genericHost.element,
+            genericHost
+        };
+        uiPluginTabsEl.appendChild(genericHost.element);
     }
 }
 
 async function scriptRunnerRequest(plugin, method, params = {}) {
-    const requestId = await invoke("send_to_plugin", { name: plugin.name, method, params });
-    return new Promise((resolve, reject) => {
-        const earlyResult = scriptRunnerEarlyResults.get(requestId);
-        if (earlyResult) {
-            scriptRunnerEarlyResults.delete(requestId);
-            if (earlyResult.error) reject(new Error(earlyResult.error));
-            else resolve(earlyResult.result);
-            return;
-        }
-        const timeout = setTimeout(() => {
-            scriptRunnerRequests.delete(requestId);
-            reject(new Error(`Timed out waiting for ${method}`));
-        }, 10000);
-        scriptRunnerRequests.set(requestId, {
-            resolve: (result) => { clearTimeout(timeout); resolve(result); },
-            reject: (error) => { clearTimeout(timeout); reject(error); }
-        });
-    });
+    return pluginRequests.request(plugin.name, method, params);
 }
 
 function createScriptRunnerTab(plugin) {
@@ -1002,11 +1068,8 @@ function createMangaViewerTab(plugin) {
         resultsEl.innerHTML = '<div class="manga-viewer__loading">Поиск...</div>';
         
         try {
-            await invoke("send_to_plugin", {
-                name: plugin.name,
-                method: "search_manga",
-                params: { query }
-            });
+            const results = await pluginRequests.request(plugin.name, "search_manga", { query });
+            if (Array.isArray(results)) renderMangaResults(plugin.name, results);
         } catch (err) {
             appendLog(plugin.name, "error", `Search failed: ${err}`);
             resultsEl.innerHTML = '<div class="manga-viewer__empty">Ошибка поиска</div>';
@@ -1190,7 +1253,8 @@ function createMangaViewerTab(plugin) {
 }
 
 function renderMangaResults(pluginName, results) {
-    const tabContent = document.querySelector(`[data-tab-content="${pluginName}"]`);
+    const tabContent = Array.from(document.querySelectorAll("[data-tab-content]"))
+        .find(element => element.getAttribute("data-tab-content") === pluginName);
     if (!tabContent) return;
     
     const resultsEl = tabContent.querySelector("#manga-results");
@@ -1444,7 +1508,13 @@ function updateTaskManager() {
         const startTime = pluginStartTimes[plugin.name];
         const uptime = isRunning && startTime ? formatUptimeCompact(Date.now() - startTime) : '-';
         const action = isRunning ? 'stop' : 'start';
-        const actionLabel = isRunning ? 'End task' : 'Start';
+        const operation = pluginState.getOperation(plugin.name);
+        const actionLabel = operation?.status === "error"
+            ? `Retry ${operation.action}`
+            : operation?.status === "starting" || operation?.status === "stopping"
+                ? `${operation.status}…`
+                : isRunning ? 'End task' : 'Start';
+        const operationBusy = pluginState.isOperationBusy(plugin.name);
 
         return `
             <tr class="${isRunning ? 'tm-row--running' : ''}">
@@ -1457,15 +1527,18 @@ function updateTaskManager() {
                         </div>
                     </div>
                 </td>
-                <td><span class="tm-status tm-status--${escapeAttr(plugin.state)}">${escapeHtml(plugin.state)}</span></td>
+                <td>
+                    <span class="tm-status tm-status--${escapeAttr(plugin.state)}">${escapeHtml(plugin.state)}</span>
+                    ${operation ? `<small class="tm-operation">${operation.status === "error" ? escapeHtml(operation.error) : escapeHtml(operation.status)}</small>` : ""}
+                </td>
                 <td><span class="tm-pid">${plugin.pid ? escapeHtml(plugin.pid) : '-'}</span></td>
                 <td><span class="tm-type">${escapeHtml(plugin.type || 'worker')}</span></td>
                 <td><span class="tm-uptime">${uptime}</span></td>
                 <td><span class="tm-path" title="${escapeAttr(plugin.path || '')}">${escapeHtml(plugin.path || '-')}</span></td>
                 <td>
                     <div class="tm-actions">
-                        <button class="btn ${isRunning ? 'btn--stop' : 'btn--primary'} btn--small" data-tm-action="${action}" data-tm-name="${escapeAttr(plugin.name)}">${actionLabel}</button>
-                        <button class="btn btn--ghost btn--small" data-tm-action="restart" data-tm-name="${escapeAttr(plugin.name)}">Restart</button>
+                        <button class="btn ${isRunning ? 'btn--stop' : 'btn--primary'} btn--small" data-tm-action="${action}" data-tm-name="${escapeAttr(plugin.name)}" ${operationBusy ? "disabled" : ""}>${escapeHtml(actionLabel)}</button>
+                        <button class="btn btn--ghost btn--small" data-tm-action="restart" data-tm-name="${escapeAttr(plugin.name)}" ${operationBusy ? "disabled" : ""}>Restart</button>
                     </div>
                 </td>
             </tr>
@@ -1474,26 +1547,19 @@ function updateTaskManager() {
 }
 
 async function restartPlugin(name) {
-    await stopPlugin(name);
-    setTimeout(() => startPlugin(name), 500);
+    const stopped = await stopPlugin(name);
+    if (!stopped) return false;
+    const deadline = Date.now() + 15000;
+    while (pluginState.isOperationBusy(name) && Date.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, 300));
+        if (pluginState.getOperation(name)?.status === "error") return false;
+        await refreshPlugins({ quiet: true });
+    }
+    if (pluginState.getOperation(name)?.status === "error") return false;
+    if (pluginState.isOperationBusy(name)) return false;
     Omni.toast.info(`Restarting ${name}...`);
+    return startPlugin(name);
 }
-
-// Override startPlugin to track start times
-const originalStartPlugin = startPlugin;
-startPlugin = async function(name) {
-    await originalStartPlugin(name);
-    pluginStartTimes[name] = Date.now();
-    updateTaskManager();
-};
-
-// Override stopPlugin to clear start times
-const originalStopPlugin = stopPlugin;
-stopPlugin = async function(name) {
-    await originalStopPlugin(name);
-    delete pluginStartTimes[name];
-    updateTaskManager();
-};
 
 // Update task manager on tab switch
 const originalSwitchTab = switchTab;
@@ -1514,20 +1580,15 @@ switchTab = function(tabId) {
     }
 };
 
-// Override refreshPlugins to update task manager
-const originalRefreshPlugins = refreshPlugins;
-refreshPlugins = async function() {
-    await originalRefreshPlugins();
-    if (currentTab === 'task-manager') {
-        updateTaskManager();
-    }
-};
-
 // ── Init ──────────────────────────────────────────────────────────────────────
 
 initThemeSettings();
 appendLog("system", "info", "Omni Core initialized");
 refreshPlugins();
+window.addEventListener("pagehide", () => {
+    pluginRequests.rejectAll("Application is closing");
+    pluginState.dispose();
+});
 
 // Test notification
 setTimeout(() => {

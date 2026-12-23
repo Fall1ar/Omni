@@ -8,6 +8,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.config import settings
 from app.db import get_db
 from app.main import create_app
 from app.models import Base
@@ -29,13 +30,20 @@ def db_session() -> Generator[Session, None, None]:
 
 
 @pytest.fixture
-def client_with_db(db_session: Session) -> Generator[TestClient, None, None]:
+def client_with_db(
+    db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> Generator[TestClient, None, None]:
+    monkeypatch.setattr(settings, "mcp_allowed_hosts", "localhost:8000")
+    monkeypatch.setattr(settings, "mcp_allowed_origins", "https://mcp.example")
+    monkeypatch.setattr(settings, "hub_cors_origins", "https://rest.example")
+    monkeypatch.setattr(settings, "port", 8000)
+
     def override_get_db() -> Generator[Session, None, None]:
         yield db_session
 
     application = create_app()
     application.dependency_overrides[get_db] = override_get_db
-    with TestClient(application) as client:
+    with TestClient(application, base_url="http://localhost:8000") as client:
         yield client
     application.dependency_overrides.clear()
 

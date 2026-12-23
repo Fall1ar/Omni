@@ -122,9 +122,48 @@ claude mcp add --transport http omni-hub https://<domain>/mcp
 | `hub_stats` | Plugin, version and collection counters |
 | `list_collections` | Curated plugin bundles |
 
-By default the server accepts any Host header. Lock it down with
-`MCP_ALLOWED_HOSTS=omni-hub.example.com` (comma separated) — after that only those hosts
-are served.
+### Required security migration
+
+MCP Host validation is now enabled by default. With no configuration, `/mcp` accepts only
+`localhost`, `127.0.0.1`, and `[::1]`, with or without the configured `PORT`. A remote
+deployment must set `MCP_ALLOWED_HOSTS` to the exact Host values the application receives,
+for example:
+
+```text
+MCP_ALLOWED_HOSTS=omni-hub.example.com
+```
+
+If the reverse proxy forwards a port in the `Host` header, include that exact value too,
+such as `omni-hub.example.com:8443`. A bare hostname does not match a Host value with a
+port. Do not configure `*`, wildcard ports, or broad hostname patterns. Do not rely on
+`X-Forwarded-Host` for this check: the MCP transport validates the actual `Host` header.
+Configure the proxy to overwrite/forward a known canonical Host and allow only that exact
+host in the application. For direct Uvicorn use, `PORT` determines the default local
+host-and-port entries; if Uvicorn is launched on another port without changing `PORT`,
+set the exact `MCP_ALLOWED_HOSTS` values yourself.
+
+Browser-based MCP clients that send an `Origin` header also need an exact optional
+allowlist, for example `MCP_ALLOWED_ORIGINS=https://client.example`. Include the scheme
+and any non-default port, with no path or trailing slash. Empty means no cross-origin
+browser Origins are accepted; MCP clients that omit Origin continue to work. This Origin
+check is separate from Host validation and neither check authenticates a caller.
+
+`HUB_CORS_ORIGINS` is a separate optional, exact comma-separated list for browser access
+to `/api/*` REST routes only. It does not configure MCP Origins, and MCP allowlisting does
+not enable REST CORS. CORS is not authentication; no credentials are enabled or reflected.
+
+### Deployment checklist
+
+1. Before deploying this version remotely, set `MCP_ALLOWED_HOSTS` to the exact canonical
+   Host values including any port received by the app. Older deployments that omitted it
+   will intentionally stop accepting remote `/mcp` requests.
+2. If browser MCP clients send Origin, set only their exact origins in
+   `MCP_ALLOWED_ORIGINS`; leave it empty for non-browser clients that omit Origin.
+3. If browser REST clients need cross-origin access, set their exact origins separately in
+   `HUB_CORS_ORIGINS`; verify no wildcard values are present.
+4. Configure the reverse proxy to preserve/overwrite `Host` predictably, do not trust a
+   client-provided forwarded-host header, and verify both accepted and rejected requests
+   after deployment.
 
 ## 5. Landing page
 

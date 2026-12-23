@@ -5,8 +5,7 @@
     display: grid;
     place-items: center;
     padding: 20px;
-    background: rgba(5, 8, 15, 0.78);
-    backdrop-filter: blur(10px);
+    background: rgba(5, 8, 15, 0.82);
 }
 
 .theme-settings-backdrop[hidden] {
@@ -17,11 +16,11 @@
     width: min(660px, 100%);
     max-height: min(720px, 100%);
     overflow-y: auto;
-    padding: 24px;
+    padding: 28px;
     border: 1px solid var(--border-accent);
-    border-radius: 16px;
+    border-radius: 14px;
     background: var(--bg-secondary);
-    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.42);
 }
 
 .theme-settings__header {
@@ -35,7 +34,8 @@
 .theme-settings__header h2 {
     margin: 4px 0 6px;
     color: var(--text-primary);
-    font-size: 23px;
+    font-size: clamp(21px, 3vw, 26px);
+    letter-spacing: -0.035em;
 }
 
 .theme-settings__header p:not(.theme-settings__eyebrow),
@@ -63,9 +63,9 @@
     position: relative;
     overflow: hidden;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: 10px;
     background: var(--bg-primary);
-    transition: border-color var(--transition), background var(--transition);
+    transition: border-color var(--transition), background var(--transition), box-shadow var(--transition);
 }
 
 .theme-choice:hover,
@@ -75,13 +75,13 @@
 
 .theme-choice--selected {
     background: var(--bg-surface);
-    box-shadow: 0 0 0 1px var(--accent-glow);
+    box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .theme-choice__select {
     display: flex;
     width: 100%;
-    min-height: 86px;
+    min-height: 96px;
     align-items: center;
     gap: 14px;
     padding: 14px;
@@ -96,15 +96,15 @@
 .theme-choice__preview {
     position: relative;
     display: flex;
-    width: 72px;
-    height: 54px;
+    width: 82px;
+    height: 60px;
     flex-shrink: 0;
     align-items: flex-start;
     gap: 4px;
     overflow: hidden;
     padding: 6px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 7px;
 }
 
 .theme-choice__preview-sidebar {
@@ -176,6 +176,21 @@
     line-height: 1.4;
 }
 
+.theme-choice__select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -3px;
+    border-radius: inherit;
+}
+
+.theme-settings__import-export {
+    padding-top: 20px;
+}
+
+.theme-settings__hint {
+    max-width: 62ch;
+    line-height: 1.6;
+}
+
 .theme-choice__remove {
     position: absolute;
     top: 6px;
@@ -213,7 +228,11 @@
 
 @media (max-width: 600px) {
     .theme-settings {
-        padding: 18px;
+        padding: 16px;
+    }
+
+    .theme-settings__themes {
+        grid-template-columns: 1fr;
     }
 
     .theme-settings__import-export {

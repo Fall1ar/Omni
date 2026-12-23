@@ -1,11 +1,15 @@
-// lib.rs — Точка входа библиотеки Omni. 
+// lib.rs — Точка входа библиотеки Omni.
 // Регистрация Tauri commands и managed state.
 
 mod ipc;
 mod plugin_manager;
+mod runtime_paths;
 mod template;
 
-use plugin_manager::{PluginEvent, PluginInfo, PluginManager, SharedPluginManager};
+use plugin_manager::{
+    finalize_process_exit_batch, PluginEvent, PluginInfo, PluginManager, SharedPluginManager,
+};
+use runtime_paths::{initialize_runtime_paths, resolve_runtime_paths};
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::{Emitter, Manager};
@@ -15,7 +19,9 @@ use tokio::sync::{mpsc, Mutex};
 
 /// Сканирует каталог plugins/ и возвращает список обнаруженных плагинов.
 #[tauri::command]
-async fn list_plugins(manager: tauri::State<'_, SharedPluginManager>) -> Result<Vec<PluginInfo>, String> {
+async fn list_plugins(
+    manager: tauri::State<'_, SharedPluginManager>,
+) -> Result<Vec<PluginInfo>, String> {
     let mut mgr = manager.lock().await;
     mgr.discover()
 }
@@ -36,8 +42,9 @@ async fn stop_plugin(
     name: String,
     manager: tauri::State<'_, SharedPluginManager>,
 ) -> Result<(), String> {
-    let mut mgr = manager.lock().await;
-    mgr.kill(&name).await
+    let ticket = manager.lock().await.request_kill(&name)?;
+    ticket.wait().await?;
+    Ok(())
 }
 
 /// Отправляет IPC-запрос в плагин. Возвращает request_id для корреляции ответа.
@@ -48,32 +55,47 @@ async fn send_to_plugin(
     params: serde_json::Value,
     manager: tauri::State<'_, SharedPluginManager>,
 ) -> Result<String, String> {
-    let mgr = manager.lock().await;
-    mgr.send(&name, &method, params).await
+    let pending = manager.lock().await.prepare_send(&name, &method, params)?;
+    pending.send().await
 }
 
 #[tauri::command]
-async fn list_collections(manager: tauri::State<'_, SharedPluginManager>) -> Result<Vec<String>, String> {
+async fn list_collections(
+    manager: tauri::State<'_, SharedPluginManager>,
+) -> Result<Vec<String>, String> {
     manager.lock().await.collections()
 }
 
 #[tauri::command]
-async fn create_collection(name: String, manager: tauri::State<'_, SharedPluginManager>) -> Result<(), String> {
+async fn create_collection(
+    name: String,
+    manager: tauri::State<'_, SharedPluginManager>,
+) -> Result<(), String> {
     manager.lock().await.create_collection(&name)
 }
 
 #[tauri::command]
-async fn import_plugin(source: String, collection: Option<String>, manager: tauri::State<'_, SharedPluginManager>) -> Result<(), String> {
+async fn import_plugin(
+    source: String,
+    collection: Option<String>,
+    manager: tauri::State<'_, SharedPluginManager>,
+) -> Result<(), String> {
     manager.lock().await.import_plugin(source, collection)
 }
 
 #[tauri::command]
-async fn export_plugin(name: String, destination: String, manager: tauri::State<'_, SharedPluginManager>) -> Result<(), String> {
+async fn export_plugin(
+    name: String,
+    destination: String,
+    manager: tauri::State<'_, SharedPluginManager>,
+) -> Result<(), String> {
     manager.lock().await.export_plugin(&name, destination)
 }
 
 #[tauri::command]
-fn create_plugin_template() -> Result<String, String> { template::create_plugin_template() }
+fn create_plugin_template() -> Result<String, String> {
+    template::create_plugin_template()
+}
 
 // ── Инициализация ─────────────────────────────────────────────────────────────
 
@@ -82,33 +104,45 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            // Определяем каталоги plugins/ и shared/ относительно exe
-            let resource_dir = app
-                .path()
-                .resource_dir()
-                .expect("Failed to resolve resource dir");
-
-            // В dev-режиме ищем plugins/ и shared/ в корне проекта
-            let base_dir = if cfg!(debug_assertions) {
-                PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf()
+            let repository_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .parent()
+                .ok_or_else(|| std::io::Error::other("Cannot resolve repository root"))?
+                .to_path_buf();
+            let paths = if cfg!(debug_assertions) {
+                resolve_runtime_paths(
+                    true,
+                    &repository_root,
+                    &repository_root,
+                    &repository_root,
+                )
             } else {
-                resource_dir
+                let resource_dir = app.path().resource_dir()?;
+                let app_data_dir = app.path().app_data_dir()?;
+                resolve_runtime_paths(
+                    false,
+                    &repository_root,
+                    &resource_dir,
+                    &app_data_dir,
+                )
             };
-
-            let plugins_dir = base_dir.join("plugins");
-            let shared_dir = base_dir.join("shared");
-
-            // Создаём каталог plugins/ если его нет
-            std::fs::create_dir_all(&plugins_dir).ok();
+            let initialized_paths =
+                initialize_runtime_paths(&paths).map_err(std::io::Error::other)?;
+            for name in &initialized_paths.seed_report.plugin_conflicts {
+                eprintln!(
+                    "Cannot seed bundled plugin '{name}': an existing non-directory blocks it; leaving it untouched"
+                );
+            }
 
             // Канал для событий от плагинов
             let (event_tx, mut event_rx) = mpsc::channel::<PluginEvent>(256);
 
-            let manager = Arc::new(Mutex::new(PluginManager::new(
-                plugins_dir,
-                shared_dir,
+            let plugin_manager = PluginManager::new(
+                initialized_paths.plugins_dir,
+                initialized_paths.shared_dir,
                 event_tx,
-            )));
+            );
+            let process_exits = plugin_manager.process_exits();
+            let manager = Arc::new(Mutex::new(plugin_manager));
 
             // Сохраняем manager как managed state
             app.manage(manager.clone());
@@ -118,27 +152,40 @@ pub fn run() {
             let app_handle = app.handle().clone();
             let manager_for_events = manager.clone();
             tauri::async_runtime::spawn(async move {
-                while let Some(event) = event_rx.recv().await {
-                    // Обновляем состояние при получении "ready"
-                    if event.event_type == "ready" {
-                        let mut mgr = manager_for_events.lock().await;
-                        mgr.set_state(
-                            &event.plugin,
-                            plugin_manager::PluginState::Ready,
-                        );
+                let mut event_rx_open = true;
+                loop {
+                    tokio::select! {
+                        event = event_rx.recv(), if event_rx_open => {
+                            match event {
+                                Some(event) => {
+                                    let mut mgr = manager_for_events.lock().await;
+                                    if event.generation.is_some() && !mgr.accept_event(&event) {
+                                        continue;
+                                    }
+                                    if let Err(error) = app_handle.emit("plugin-event", &event) {
+                                        eprintln!("Failed to emit plugin event for '{}': {error}", event.plugin);
+                                    }
+                                }
+                                None => event_rx_open = false,
+                            }
+                        }
+                        exits = process_exits.take_pending() => {
+                            let exit_events = finalize_process_exit_batch(
+                                exits,
+                                &mut event_rx,
+                                &manager_for_events,
+                            ).await;
+                            for event in exit_events {
+                                let mut mgr = manager_for_events.lock().await;
+                                if event.generation.is_some() && !mgr.accept_event(&event) {
+                                    continue;
+                                }
+                                if let Err(error) = app_handle.emit("plugin-event", &event) {
+                                    eprintln!("Failed to emit plugin event for '{}': {error}", event.plugin);
+                                }
+                            }
+                        }
                     }
-
-                    // Обновляем состояние при "state_changed" → "dead"
-                    if event.event_type == "state_changed" {
-                        let mut mgr = manager_for_events.lock().await;
-                        mgr.set_state(
-                            &event.plugin,
-                            plugin_manager::PluginState::Dead,
-                        );
-                    }
-
-                    // Emit в фронтенд
-                    let _ = app_handle.emit("plugin-event", &event);
                 }
             });
 
