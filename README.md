@@ -98,6 +98,8 @@ Omni/
   shared/omni_sdk/        Python SDK for plugins
 ```
 
+For the local desktop request path and the separation from the remote HTTP/MCP service, see [Architecture](docs/ARCHITECTURE.md).
+
 ## Omni Hub (service)
 
 Omni Hub is a separate, read-only HTTP registry for discovering Omni plugins and their versions.
