@@ -102,73 +102,28 @@ For the local desktop request path and the separation from the remote HTTP/MCP s
 
 ## Omni Hub (service)
 
-Omni Hub is a separate, read-only HTTP registry for discovering Omni plugins and their versions.
+Omni Hub — separate read-only HTTP registry for discovering Omni plugins and their versions.
 It complements the desktop application and does not change its local plugin manager.
 The service uses FastAPI, SQLAlchemy 2.0, Alembic, and PostgreSQL; local development can use SQLite.
-Install dependencies with `python -m pip install -e "hub[dev]"`, then initialize the database with
-`alembic -c hub/alembic.ini upgrade head` and start it using
-`uvicorn app.main:app --app-dir hub --reload`.
-Import the five repository plugins with `python -m app.importer --plugins-dir plugins`.
-Alternatively, run `cd hub && docker compose up --build` to start the API and PostgreSQL.
-Interactive API documentation is available at `/docs` and `/redoc`.
+Install dependencies with `python -m pip install -e ".[dev]"`, then initialize the database with
+`alembic upgrade head` and start it using
+`uvicorn app.main:app --reload`.
+The registry is available in the separate repository [Fall1ar/Omni-Hub](https://github.com/Fall1ar/Omni-Hub).
 
-### API
+A live instance is running at <https://omni-hub-hpn4.onrender.com> — the same domain serves the REST API
+(`/api/*`) and the MCP endpoint (`/mcp`). The database is PostgreSQL (hosted on Render's free tier).
 
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/health` | Liveness check |
-| GET | `/api/plugins` | List/search plugins; filter by `type`, sort by `name` (default), `display_name`, or `created_at`; paginate with `limit` and `offset`; `X-Total-Count` reports the matching total before pagination |
-| GET | `/api/stats` | Get total plugins, versions, collections, and plugin counts by type |
-| GET | `/api/plugins/{name}` | Plugin details and versions |
-| GET | `/api/plugins/{name}/versions` | Plugin versions |
-| GET | `/api/plugins/{name}/versions/{version}` | Specific plugin version |
-| GET | `/api/plugins/{name}/download` | Download the last-added stored manifest as a metadata-only ZIP |
-| GET | `/api/collections` | Collections with their plugin names |
-
-Plugin records are populated by the importer; write endpoints are not part of this phase.
-The `X-Total-Count` response header adds the matching-plugin total without changing the existing
-JSON-array response body.
-
-The download
-archive contains only `manifest.json`, because the read-only Hub stores manifests and metadata rather than
-plugin source files. It is therefore not a complete executable plugin package; the downloaded manifest must
-be combined with the plugin files separately. If several versions are stored, the endpoint selects the
-`PluginVersion` row with the greatest `id` (the last version inserted into the database). This is not
-necessarily the greatest semver, the most recently updated record, or the latest upstream release.
-
-### Public deployment
-
-The Hub is live: **https://omni-hub-hpn4.onrender.com** — the same domain serves the landing
-page, the REST API (`/api/*`) and the MCP endpoint (`/mcp`). Database is Neon, hosting is
-Render's free tier.
-
-The Hub is ready to run in the cloud: the Docker image applies migrations on boot, listens on
-`$PORT` and works with any hosted PostgreSQL. See [hub/DEPLOY.md](hub/DEPLOY.md) for
+The Docker image applies migrations on boot, listens on `$PORT` and works with any hosted PostgreSQL.
+See the [Omni Hub DEPLOY.md](https://github.com/Fall1ar/Omni-Hub/blob/main/DEPLOY.md) for
 Neon + Render (or Hugging Face Spaces, Railway, Fly.io) step by step.
 
-### MCP endpoint
-
-The same Hub speaks the Model Context Protocol over streamable HTTP at `/mcp`, so any MCP
-client can search the registry and read plugin cards:
+The Hub speaks the Model Context Protocol over streamable HTTP at `/mcp`, so any MCP client can search
+the registry and read plugin cards:
 
 ```bash
 claude mcp add --transport http omni-hub https://omni-hub-hpn4.onrender.com/mcp
 ```
 
-| Tool | What it does |
-|---|---|
-| `search_plugins` | Search the registry by name or description, filter by type |
-| `get_plugin` | Full plugin card: author, license, permissions, versions, entrypoints |
-| `hub_stats` | Plugin, version and collection counters |
-| `list_collections` | Curated plugin bundles |
-
-### Landing page
-
-[site/index.html](site/index.html) is a single-file landing page in the same visual language
-as the rest of the project. Set `HUB_URL` at the top of the file to your deployed Hub and
-publish it as a static site.
-
-## Plugin Layout
 
 Each plugin is a folder with a `manifest.json` and Python entrypoint:
 

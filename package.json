@@ -2,18 +2,33 @@
   "name": "omni",
   "private": true,
   "version": "0.1.2",
+  "description": "A local desktop plugin manager built with Tauri v2, Rust, vanilla HTML/CSS/JS, and Python worker plugins.",
   "type": "module",
+  "author": "Fall1ar",
+  "license": "MIT",
+  "homepage": "https://github.com/Fall1ar/Omni",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Fall1ar/Omni.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Fall1ar/Omni/issues"
+  },
+  "keywords": [
+    "tauri",
+    "rust",
+    "desktop",
+    "plugin-manager",
+    "python",
+    "tauri-v2"
+  ],
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
-    "check": "cargo check --manifest-path src-tauri/Cargo.toml",
+    "check": "cargo check --manifest-path src-tauri/Cargo.toml --all-targets",
     "tauri": "tauri"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"
-  },
-  "dependencies": {
-    "@neon/config": "^1.14.22",
-    "@neon/env": "^2.1.25"
   }
 }
