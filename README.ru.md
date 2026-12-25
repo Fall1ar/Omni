@@ -79,21 +79,20 @@ Omni/
 Omni Hub — это отдельный HTTP-реестр только для чтения, предназначенный для поиска плагинов и их версий для Omni.
 Он дополняет настольное приложение и не меняет локальный менеджер плагинов.
 Сервис использует FastAPI, SQLAlchemy 2.0, Alembic и PostgreSQL; для локальной разработки можно использовать SQLite.
-Установите зависимости командой `python -m pip install -e ".[dev]"`, затем инициализируйте базу данных командой
-`alembic upgrade head` и запустите сервис командой
-`uvicorn app.main:app --reload`.
-Реестр живёт в отдельном репозитории: [Fall1ar/Omni-Hub](https://github.com/Fall1ar/Omni-Hub).
+Он живёт в отдельном репозитории [Fall1ar/Omni-Hub](https://github.com/Fall1ar/Omni-Hub), где есть инструкции
+по установке, запуску и деплою: клонируйте его и выполните
+`pip install -e ".[dev]"`, `alembic upgrade head`, `uvicorn app.main:app --reload`.
 
-Живой экземпляр доступен по адресу **https://omni-hub-hpn4.onrender.com** — на том же домене работают REST API
-(`/api/*`) и конечная точка MCP (`/mcp`). База данных — PostgreSQL (хостинг на бесплатном тарифе Render).
+Хуб развёрнут на [Fly.io](https://fly.io); адрес публикуется в [README Omni-Hub](https://github.com/Fall1ar/Omni-Hub) после первого деплоя, и на нём же работают REST API
+(`/api/*`) и конечная точка MCP (`/mcp`). База данных — PostgreSQL (бесплатный тариф Neon).
 
 Docker-образ применяет миграции при старте, слушает `$PORT` и работает с любым размещённым PostgreSQL.
-Пошаговые инструкции по развёртыванию: [Omni Hub DEPLOY.md](https://github.com/Fall1ar/Omni-Hub/blob/main/DEPLOY.md).
+Пошаговые инструкции по развёртыванию (Fly.io рекомендуется, также Neon/Render/Hugging Face/Railway): [Omni Hub DEPLOY.md](https://github.com/Fall1ar/Omni-Hub/blob/main/DEPLOY.md).
 
 Hub поддерживает Model Context Protocol поверх Streamable HTTP по адресу `/mcp`, поэтому любой MCP-клиент может искать записи реестра и читать карточки плагинов:
 
 ```bash
-claude mcp add --transport http omni-hub https://omni-hub-hpn4.onrender.com/mcp
+claude mcp add --transport http omni-hub https://<домен-omni-hub-on-fly>/mcp
 ```
 
 ## Структура плагина

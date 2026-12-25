@@ -105,23 +105,24 @@ For the local desktop request path and the separation from the remote HTTP/MCP s
 Omni Hub — separate read-only HTTP registry for discovering Omni plugins and their versions.
 It complements the desktop application and does not change its local plugin manager.
 The service uses FastAPI, SQLAlchemy 2.0, Alembic, and PostgreSQL; local development can use SQLite.
-Install dependencies with `python -m pip install -e ".[dev]"`, then initialize the database with
-`alembic upgrade head` and start it using
-`uvicorn app.main:app --reload`.
-The registry is available in the separate repository [Fall1ar/Omni-Hub](https://github.com/Fall1ar/Omni-Hub).
+It lives in the separate repository [Fall1ar/Omni-Hub](https://github.com/Fall1ar/Omni-Hub), which
+has the setup, run and deployment instructions (clone it there and run
+`pip install -e ".[dev]"`, `alembic upgrade head`, `uvicorn app.main:app --reload`).
 
-A live instance is running at <https://omni-hub-hpn4.onrender.com> — the same domain serves the REST API
-(`/api/*`) and the MCP endpoint (`/mcp`). The database is PostgreSQL (hosted on Render's free tier).
+The Hub is deployed on [Fly.io](https://fly.io) and its URL is published in the
+[Omni-Hub README](https://github.com/Fall1ar/Omni-Hub) once the first deploy finishes; the same
+domain serves the REST API (`/api/*`) and the MCP endpoint (`/mcp`). The database is PostgreSQL
+(Neon free tier); SQLite with a volume is supported for single-host deployments.
 
 The Docker image applies migrations on boot, listens on `$PORT` and works with any hosted PostgreSQL.
-See the [Omni Hub DEPLOY.md](https://github.com/Fall1ar/Omni-Hub/blob/main/DEPLOY.md) for
-Neon + Render (or Hugging Face Spaces, Railway, Fly.io) step by step.
+See the [Omni Hub DEPLOY.md](https://github.com/Fall1ar/Omni-Hub/blob/main/DEPLOY.md) for the
+Fly.io (recommended), Neon, Render, Hugging Face Spaces and Railway steps.
 
 The Hub speaks the Model Context Protocol over streamable HTTP at `/mcp`, so any MCP client can search
 the registry and read plugin cards:
 
 ```bash
-claude mcp add --transport http omni-hub https://omni-hub-hpn4.onrender.com/mcp
+claude mcp add --transport http omni-hub https://<omni-hub-fly-domain>/mcp
 ```
 
 
