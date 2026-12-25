@@ -79,54 +79,22 @@ Omni/
 Omni Hub — это отдельный HTTP-реестр только для чтения, предназначенный для поиска плагинов и их версий для Omni.
 Он дополняет настольное приложение и не меняет локальный менеджер плагинов.
 Сервис использует FastAPI, SQLAlchemy 2.0, Alembic и PostgreSQL; для локальной разработки можно использовать SQLite.
-Установите зависимости командой `python -m pip install -e "hub[dev]"`, затем инициализируйте базу данных командой
-`alembic -c hub/alembic.ini upgrade head` и запустите сервис командой
-`uvicorn app.main:app --app-dir hub --reload`.
-Импортируйте пять плагинов из репозитория командой `python -m app.importer --plugins-dir plugins`.
-Также можно выполнить `cd hub && docker compose up --build`, чтобы запустить API и PostgreSQL.
-Интерактивная документация API доступна по адресам `/docs` и `/redoc`.
+Установите зависимости командой `python -m pip install -e ".[dev]"`, затем инициализируйте базу данных командой
+`alembic upgrade head` и запустите сервис командой
+`uvicorn app.main:app --reload`.
+Реестр живёт в отдельном репозитории: [Fall1ar/Omni-Hub](https://github.com/Fall1ar/Omni-Hub).
 
-### API
+Живой экземпляр доступен по адресу **https://omni-hub-hpn4.onrender.com** — на том же домене работают REST API
+(`/api/*`) и конечная точка MCP (`/mcp`). База данных — PostgreSQL (хостинг на бесплатном тарифе Render).
 
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/health` | Liveness check |
-| GET | `/api/plugins` | List/search plugins; filter by `type`, paginate with `limit` and `offset` |
-| GET | `/api/stats` | Get total plugins, versions, collections, and plugin counts by type |
-| GET | `/api/plugins/{name}` | Plugin details and versions |
-| GET | `/api/plugins/{name}/versions` | Plugin versions |
-| GET | `/api/collections` | Collections |
+Docker-образ применяет миграции при старте, слушает `$PORT` и работает с любым размещённым PostgreSQL.
+Пошаговые инструкции по развёртыванию: [Omni Hub DEPLOY.md](https://github.com/Fall1ar/Omni-Hub/blob/main/DEPLOY.md).
 
-Данные о плагинах добавляет импортёр; в текущем этапе эндпоинты для записи не предусмотрены.
-
-### Публичное развёртывание
-
-Hub доступен по адресу **https://omni-hub-hpn4.onrender.com** — на том же домене работают целевая страница,
-REST API (`/api/*`) и конечная точка MCP (`/mcp`). База данных размещена в Neon, сервис — на бесплатном тарифе Render.
-
-Hub готов к запуску в облаке: при старте Docker-образ применяет миграции, слушает `$PORT` и работает с любым размещённым PostgreSQL.
-Пошаговые инструкции для Neon + Render (или Hugging Face Spaces, Railway, Fly.io) приведены в [hub/DEPLOY.md](hub/DEPLOY.md).
-
-### Конечная точка MCP
-
-Тот же Hub поддерживает Model Context Protocol поверх Streamable HTTP по адресу `/mcp`, поэтому любой MCP-клиент может искать записи реестра и читать карточки плагинов:
+Hub поддерживает Model Context Protocol поверх Streamable HTTP по адресу `/mcp`, поэтому любой MCP-клиент может искать записи реестра и читать карточки плагинов:
 
 ```bash
 claude mcp add --transport http omni-hub https://omni-hub-hpn4.onrender.com/mcp
 ```
-
-| Инструмент | Назначение |
-|---|---|
-| `search_plugins` | Поиск в реестре по названию или описанию с фильтром по типу |
-| `get_plugin` | Полная карточка плагина: автор, лицензия, разрешения, версии и точки входа |
-| `hub_stats` | Счётчики плагинов, версий и коллекций |
-| `list_collections` | Подборки плагинов |
-
-### Целевая страница
-
-[site/index.html](site/index.html) — целевая страница в одном файле, выполненная в той же визуальной стилистике,
-что и остальная часть проекта. Укажите адрес развёрнутого Hub в `HUB_URL` в начале файла
-и опубликуйте страницу как статический сайт.
 
 ## Структура плагина
 

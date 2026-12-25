@@ -7,6 +7,10 @@ on:
       - "feat/**"
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   core:
     runs-on: windows-latest
@@ -47,50 +51,15 @@ jobs:
       - name: Run the Rust tests on Linux
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
-  test:
+  frontend:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: omni
-          POSTGRES_PASSWORD: omni
-          POSTGRES_DB: omni_hub
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U omni -d omni_hub"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      DATABASE_URL: postgresql+psycopg://omni:omni@localhost:5432/omni_hub
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: hub/pyproject.toml
-      - name: Install dependencies
-        run: pip install -e "hub[dev]"
-      - name: Lint
-        run: ruff check hub
-      - name: Type check
-        run: mypy hub/app
-      - name: Test
-        run: pytest hub/tests -q --cov=hub/app --cov-report=term-missing --cov-fail-under=80
-      - name: Apply migrations
-        working-directory: hub
-        run: alembic upgrade head
-      - name: Import real plugins
-        run: python -m app.importer --plugins-dir plugins
-      - name: Build Docker image
-        run: docker build -t omni-hub ./hub
-      - name: Smoke test Docker Compose
-        working-directory: hub
-        run: |
-          set -eu
-          trap 'docker compose down -v' EXIT
-          docker compose up -d --build --wait
-          curl -fsS http://localhost:8000/health
+          node-version: "20"
+          cache: npm
+      - name: Install frontend dependencies
+        run: npm install
+      - name: Validate package.json
+        run: node -e "const fs=require('fs'); const p=JSON.parse(fs.readFileSync('package.json','utf8')); if(!p.name||!p.version){throw new Error('package.json missing name/version')}; console.log('package.json OK')"

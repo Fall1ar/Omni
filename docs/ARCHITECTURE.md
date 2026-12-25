@@ -23,8 +23,8 @@ flowchart TB
     end
 
     subgraph RemoteHub["Separate remote/hosted service"]
-        App["HTTP REST app\nhub/app/main.py"]
-        MCP["MCP server\nhub/app/mcp_server.py"]
+        App["HTTP REST app\nOmni-Hub repo"]
+        MCP["MCP server\nOmni-Hub repo"]
         App -->|"mounts streamable HTTP /mcp"| MCP
     end
 
@@ -64,6 +64,6 @@ The child returns one JSON object per stdout line. Rust's reader parses `respons
 
 ## HTTP/MCP Hub service
 
-[hub/app/](../hub/app/) contains the separate FastAPI registry in [main.py](../hub/app/main.py) and its MCP server in [mcp_server.py](../hub/app/mcp_server.py), with REST and streamable HTTP MCP endpoints backed by its database.
+The separate FastAPI registry lives in the [Omni-Hub repository](https://github.com/Fall1ar/Omni-Hub) — in its [main.py](https://github.com/Fall1ar/Omni-Hub/blob/main/app/main.py) and [mcp_server.py](https://github.com/Fall1ar/Omni-Hub/blob/main/app/mcp_server.py), with REST and streamable HTTP MCP endpoints backed by its database.
 
 It is disconnected from the local frontend -> Tauri -> PluginManager -> Python child IPC path. The local desktop does not send plugin requests to this service, and the remote Hub does not manage local child processes.
