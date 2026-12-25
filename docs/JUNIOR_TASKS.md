@@ -37,7 +37,7 @@ You can write in Russian, Kazakh, or English; the maintainer will reply in the s
 
 | # | Task | Difficulty | What it is |
 |---|---|---|---|
-| [#10](https://github.com/Fall1ar/Omni/issues/10) | Document how to run Omni Hub locally | easy | The hub has no README of its own. Write hub/README.md so that a person who has just cloned the repo can start the service. |
+| [#10](https://github.com/Fall1ar/Omni/issues/10) | Document how to run Omni Hub locally | easy | The Hub now lives in its own repository, [Fall1ar/Omni-Hub](https://github.com/Fall1ar/Omni-Hub), with a README that covers local setup. This task is done. |
 | [#11](https://github.com/Fall1ar/Omni/issues/11) | Hub: add GET /api/plugins/{name}/versions/{version} | easy | Add an endpoint that returns one specific version of a plugin, instead of making the client filter the whole list. |
 | [#12](https://github.com/Fall1ar/Omni/issues/12) | Hub: include the plugins of a collection in GET /api/collections | easy | Right now GET /api/collections returns only the name and the description of a collection. Add the plugins that belong to it. |
 | [#13](https://github.com/Fall1ar/Omni/issues/13) | Hub: return the total number of matching plugins | easy | A client cannot tell how many plugins match a search, because the endpoint returns only one page. Add the total count. |
