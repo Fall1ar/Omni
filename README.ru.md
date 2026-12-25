@@ -79,20 +79,13 @@ Omni/
 Omni Hub — это отдельный HTTP-реестр только для чтения, предназначенный для поиска плагинов и их версий для Omni.
 Он дополняет настольное приложение и не меняет локальный менеджер плагинов.
 Сервис использует FastAPI, SQLAlchemy 2.0, Alembic и PostgreSQL; для локальной разработки можно использовать SQLite.
-Он живёт в отдельном репозитории [Fall1ar/Omni-Hub](https://github.com/Fall1ar/Omni-Hub), где есть инструкции
-по установке, запуску и деплою: клонируйте его и выполните
-`pip install -e ".[dev]"`, `alembic upgrade head`, `uvicorn app.main:app --reload`.
-
-Хуб развёрнут на [Fly.io](https://fly.io); адрес публикуется в [README Omni-Hub](https://github.com/Fall1ar/Omni-Hub) после первого деплоя, и на нём же работают REST API
-(`/api/*`) и конечная точка MCP (`/mcp`). База данных — PostgreSQL (бесплатный тариф Neon).
-
-Docker-образ применяет миграции при старте, слушает `$PORT` и работает с любым размещённым PostgreSQL.
-Пошаговые инструкции по развёртыванию (Fly.io рекомендуется, также Neon/Render/Hugging Face/Railway): [Omni Hub DEPLOY.md](https://github.com/Fall1ar/Omni-Hub/blob/main/DEPLOY.md).
+Он живёт в отдельном репозитории [Fall1ar/Omni-Hub](https://github.com/Fall1ar/Omni-Hub).
+Клонируйте его и выполните `pip install -e ".[dev]"`, `alembic upgrade head`, `uvicorn app.main:app --reload`.
 
 Hub поддерживает Model Context Protocol поверх Streamable HTTP по адресу `/mcp`, поэтому любой MCP-клиент может искать записи реестра и читать карточки плагинов:
 
 ```bash
-claude mcp add --transport http omni-hub https://<домен-omni-hub-on-fly>/mcp
+claude mcp add --transport http omni-hub https://<домен-хаба>/mcp
 ```
 
 ## Структура плагина
