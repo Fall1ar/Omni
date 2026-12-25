@@ -63,28 +63,14 @@ Do not run plain `cargo check` from the root folder: the `Cargo.toml` lives insi
 ### The Omni Hub (optional)
 
 The hub is a separate read-only HTTP service for discovering plugins. You only need it for tasks with the
-`area: hub` label:
+`area: hub` label — the Hub now lives in its own repository,
+[Fall1ar/Omni-Hub](https://github.com/Fall1ar/Omni-Hub). For local setup, deployment, and the plugin importer,
+see its README and [DEPLOY.md](https://github.com/Fall1ar/Omni-Hub/blob/main/DEPLOY.md).
 
-```powershell
-python -m pip install -e "hub[dev]"
-alembic -c hub/alembic.ini upgrade head
-uvicorn app.main:app --app-dir hub --reload
-```
-
-The interactive API documentation is then at `http://127.0.0.1:8000/docs`. The importer loads the plugins
-from this repository into the registry:
-
-```powershell
-python -m app.importer --plugins-dir plugins
-```
-
-You can also use Docker: `cd hub && docker compose up --build`. The details are in
-**[hub/README.md](hub/README.md)** once that task is done - the commands above are the same ones the CI
-runs.
 
 ## 3. Make the change
 
-- Work on a branch named after the task, for example `docs/glossary` or `hub/stats-endpoint`.
+- Work on a branch named after the task, for example `docs/glossary` or `area: hub`.
 - One task = one pull request. Small pull requests are easier to review than big ones.
 - Keep the style of the file you are editing. The Rust core, the Python service and the frontend each
   have their own conventions.
