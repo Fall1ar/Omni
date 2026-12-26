@@ -3,6 +3,8 @@
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+- Removed the demo plugins `hello_world`, `omni_bomb`, `media_downloader` and `manga_viewer`, including their fake data, placeholder imagery and hardcoded frontend/docs references; `script_runner` remains as the documented example plugin
+- Removed the manga viewer UI tab, results rendering, response dispatch and associated CSS
 - Preparation for v0.1.2 release
 - Added branding to Tauri config
 - Updated npm package metadata
