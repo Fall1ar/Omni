@@ -105,24 +105,14 @@ For the local desktop request path and the separation from the remote HTTP/MCP s
 Omni Hub — separate read-only HTTP registry for discovering Omni plugins and their versions.
 It complements the desktop application and does not change its local plugin manager.
 The service uses FastAPI, SQLAlchemy 2.0, Alembic, and PostgreSQL; local development can use SQLite.
-It lives in the separate repository [Fall1ar/Omni-Hub](https://github.com/Fall1ar/Omni-Hub), which
-has the setup, run and deployment instructions (clone it there and run
-`pip install -e ".[dev]"`, `alembic upgrade head`, `uvicorn app.main:app --reload`).
-
-The Hub is deployed on [Fly.io](https://fly.io) and its URL is published in the
-[Omni-Hub README](https://github.com/Fall1ar/Omni-Hub) once the first deploy finishes; the same
-domain serves the REST API (`/api/*`) and the MCP endpoint (`/mcp`). The database is PostgreSQL
-(Neon free tier); SQLite with a volume is supported for single-host deployments.
-
-The Docker image applies migrations on boot, listens on `$PORT` and works with any hosted PostgreSQL.
-See the [Omni Hub DEPLOY.md](https://github.com/Fall1ar/Omni-Hub/blob/main/DEPLOY.md) for the
-Fly.io (recommended), Neon, Render, Hugging Face Spaces and Railway steps.
+It lives in the separate repository [Fall1ar/Omni-Hub](https://github.com/Fall1ar/Omni-Hub).
+Clone it and run `pip install -e ".[dev]"`, `alembic upgrade head`, `uvicorn app.main:app --reload`.
 
 The Hub speaks the Model Context Protocol over streamable HTTP at `/mcp`, so any MCP client can search
 the registry and read plugin cards:
 
 ```bash
-claude mcp add --transport http omni-hub https://<omni-hub-fly-domain>/mcp
+claude mcp add --transport http omni-hub https://<hub-domain>/mcp
 ```
 
 
