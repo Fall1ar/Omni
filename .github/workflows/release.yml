@@ -59,6 +59,7 @@ jobs:
         run: npm run build -- --bundles ${{ matrix.bundles }}
 
       - name: Collect bundles
+        shell: bash
         run: |
           mkdir -p dist
           find src-tauri/target/release/bundle -type f \
