@@ -8,7 +8,7 @@ plugin_name/
   main.py
 ```
 
-For the role of each type, its current UI and startup behavior, and real examples, see the [plugin types reference](docs/PLUGIN_TYPES.md).
+For the role of each type, its current UI and startup behavior, and real examples, see the [plugin types reference](../docs/PLUGIN_TYPES.md).
 
 ## Manifest Fields
 

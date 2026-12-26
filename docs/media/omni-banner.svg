@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320">
+  <rect width="1200" height="320" fill="#1a1a2e"/>
+  <text x="600" y="160" font-family="Arial" font-size="56" fill="#fff" text-anchor="middle">Omni</text>
+  <text x="600" y="210" font-family="Arial" font-size="26" fill="#ccc" text-anchor="middle">Local plugin manager</text>
+  <text x="600" y="240" font-family="Arial" font-size="20" fill="#999" text-anchor="middle">v0.1.2 · MIT</text>
+</svg>

@@ -47,7 +47,7 @@ fn default_idle_timeout() -> u64 {
 }
 
 fn default_plugin_type() -> String {
-    "worker".to_string()
+    "service".to_string()
 }
 
 fn read_plugin_manifest(source: String) -> Result<(PathBuf, PluginManifest), String> {
@@ -296,7 +296,7 @@ impl PluginManager {
         }
 
         // Запускаем Python-процесс (-u + UTF-8 env — критично для IPC на Windows)
-        let mut command = Command::new("python");
+        let mut command = Command::new("python3");
         command
             .arg("-u")
             .arg(&entrypoint)
@@ -531,8 +531,25 @@ impl PluginManager {
 
     pub async fn kill(&mut self, name: &str) -> Result<(), String> {
         if let Some(mut handle) = self.handles.remove(name) {
-            // Пробуем мягко завершить, затем kill
-            let _ = handle.child.kill().await;
+            // Мягкое завершение: закрываем stdin (плагин видит EOF и может остановиться сам),
+            // коротко ждём, затем kill.
+            if let Some(mut stdin) = handle.child.stdin.take() {
+                let _ = stdin.shutdown().await;
+            }
+
+            // Даём процессу до 2 секунд на самостоятельный выход.
+            let graceful = tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                handle.child.wait(),
+            )
+            .await;
+
+            if graceful.is_err() {
+                // Не завершился сам — убиваем.
+                let _ = handle.child.kill().await;
+            }
+
+            let _ = handle.child.wait().await;
             handle._reader_handle.abort();
             handle._stderr_handle.abort();
             self.states.insert(name.to_string(), PluginState::Dead);

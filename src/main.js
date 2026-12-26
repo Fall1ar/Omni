@@ -537,7 +537,7 @@ function renderPlugins() {
                 <div class="plugin-card__icon">${icon}</div>
                 <div class="plugin-card__info">
                     <div class="plugin-card__name">${escapeHtml(displayName)}</div>
-                    <div class="plugin-card__type">${escapeHtml(p.type || 'worker')}</div>
+                    <div class="plugin-card__type">${escapeHtml(p.type)}</div>
                 </div>
                 <button class="btn ${isRunning ? 'btn--stop' : 'btn--start'} btn--icon" 
                         data-action="${isRunning ? 'stop' : 'start'}" 
@@ -1330,7 +1330,7 @@ function updateTaskManager() {
                 </td>
                 <td><span class="tm-status tm-status--${escapeAttr(plugin.state)}">${escapeHtml(plugin.state)}</span></td>
                 <td><span class="tm-pid">${plugin.pid ? escapeHtml(plugin.pid) : '-'}</span></td>
-                <td><span class="tm-type">${escapeHtml(plugin.type || 'worker')}</span></td>
+                <td><span class="tm-type">${escapeHtml(plugin.type)}</span></td>
                 <td><span class="tm-uptime">${uptime}</span></td>
                 <td><span class="tm-path" title="${escapeAttr(plugin.path || '')}">${escapeHtml(plugin.path || '-')}</span></td>
                 <td>

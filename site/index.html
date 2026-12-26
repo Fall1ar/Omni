@@ -236,11 +236,13 @@ cargo check --manifest-path src-tauri\Cargo.toml
 <span class="c"># сборка</span>
 npm run build</pre>
       <p class="sec-sub">Реестр плагинов живёт отдельно — свой FastAPI, своя база, свой домен:</p>
-<pre><span class="c"># локально</span>
-pip install -e <span class="k">"hub[dev]"</span>
-alembic -c hub/alembic.ini upgrade head
-python -m app.importer --plugins-dir plugins
-uvicorn app.main:app --app-dir hub --reload</pre>
+<pre><span class="c"># локально: https://github.com/Fall1ar/Omni-Hub</span>
+git clone https://github.com/Fall1ar/Omni-Hub
+cd Omni-Hub
+uv sync
+alembic upgrade head
+python -m app.importer --plugins-dir <span class="k">/путь/к/Omni/plugins</span>
+uvicorn app.main:app --reload</pre>
     </section>
 
     <section id="mcp">
@@ -283,7 +285,7 @@ uvicorn app.main:app --app-dir hub --reload</pre>
 <script>
 // Адрес задеплоенного Omni Hub. Пусто = тот же домен, откуда открыта страница:
 // страница лежит рядом с Hub (или отдаётся им же), поэтому адрес известен сам.
-const HUB_URL = "https://omni-hub-hpn4.onrender.com";
+const HUB_URL = "";
 const HUB = HUB_URL || window.location.origin;
 
 const THEME_KEY = "omni-theme";

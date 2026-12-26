@@ -1,4 +1,8 @@
 [![CI](https://github.com/Fall1ar/Omni/actions/workflows/ci.yml/badge.svg)](https://github.com/Fall1ar/Omni/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-0.1.2-blue.svg)](CHANGELOG.md)
+[![Node](https://img.shields.io/badge/node-%3E%3D18-green.svg)](https://nodejs.org)
+[![Python](https://img.shields.io/badge/python-%3E%3D3.10-blue.svg)](https://www.python.org)
 
 [English](README.md) | [Русский](README.ru.md)
 
@@ -7,6 +11,10 @@
 Omni — это локальный менеджер плагинов для настольных компьютеров на базе Tauri v2, Rust, vanilla HTML/CSS/JS и Python-плагинов-воркеров.
 
 Ядро приложения обнаруживает плагины в `plugins/`, запускает их как дочерние процессы Python, обменивается с ними сообщениями в формате JSON Lines через stdin/stdout и показывает их состояние в интерфейсе.
+
+## Демо
+
+![Omni demo](docs/media/omni-demo.gif)
 
 ## Что входит в проект
 
@@ -21,7 +29,7 @@ Omni — это локальный менеджер плагинов для на
 - Windows
 - Node.js 18+
 - Rust stable
-- Python 3.10+; команда `python` должна быть доступна в PATH
+- Python 3.10+; команда `python3` должна быть доступна в PATH
 
 ## Установка
 
@@ -147,5 +155,3 @@ Omni открыт для тех, кто впервые вносит вклад �
 Задачи удобно искать по меткам: `good first issue`, `junior`, `difficulty: easy|medium|hard` и `area: docs|hub|core|frontend`.
 
 Issues, комментарии и описания pull request можно писать на русском, казахском или английском — ответ придёт на том же языке.
-
-Некоторые руководства (для плагинов, протокола и архитектурная схема) уже создаются новыми участниками — они тоже есть в списке задач.

@@ -1,4 +1,4 @@
-# Code of Conduct
+# Contributor Covenant Code of Conduct
 
 ## Our Pledge
 
@@ -24,16 +24,6 @@ Examples of unacceptable behavior:
 - Publishing others' private information, such as a physical or electronic address, without explicit permission
 - Other conduct which could reasonably be considered inappropriate in a professional setting
 
-## Enforcement
-
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the project team at [maintainer email or link]. All complaints will be reviewed and investigated and will result in a response that is deemed necessary and appropriate to the circumstances.
-
-Project maintainers have the right to remove, edit, or reject comments, commits, code, issues, edits, releases, and other contributions that are not aligned with this Code of Conduct, or to ban temporarily or permanently any contributor who demonstrates a pattern of unacceptable behavior.
-
-## Scope
-
-This Code of Conduct applies within the project space and in public spaces when an individual is representing the project or its community. Examples of representing the project or its community include using an official project email address, posting via an official social media account, or acting as an appointed representative at an online or offline event. Representation of a project may be further defined and clarified by project maintainers.
-
 ## Enforcement Guidelines
 
 Project maintainers will follow these Community Impact Guidelines in determining actions for violations:
@@ -48,10 +38,38 @@ Project maintainers will follow these Community Impact Guidelines in determining
 
 Project maintainers who have received complaints that a project leader or founder has violated this Code of Conduct are required to follow these guidelines.
 
+**Scope:** Applies within project spaces and in the public when using a project handle.
+
+- Contact the project team at the project issue tracker: https://github.com/Fall1ar/Omni/issues
+- The project team may delete comments and other material, issue a temporary or permanent ban,
+  and take other measures they judge necessary and appropriate to protect the community.
+- **Community Impact Guidelines**:
+  - A. Use of hostile, derogatory, or discriminating language.
+  - B. Unwelcome sexual attention or advances.
+  - C. Public or private harassment.
+  - D. Publishing others' private information without explicit permission.
+  - E. Other conduct which could reasonably be considered inappropriate in a professional setting.
+
+## Enforcement
+
+- Reported behavior is reviewed by the project team, who will take action as appropriate.
+- The project team will respond to any reporter confidentially.
+- The project team may contact the respondent to obtain a written confirmation of the reported
+  behavior before taking enforcement action.
+- The project team is committed to responding to reports in a fair and timely manner, and
+  will work to resolve all situations before escalation.
+- The project team may contact the respondent or other parties to gather additional information.
+- The project team will make reasonable efforts to ensure that the respondent has the
+  opportunity to respond to the enforcement action being taken.
+- The project team will document the enforcement actions taken.
+
 ## Attribution
 
-This Code of Conduct is adapted from the [Contributor Convenant](https://www.contributor-covenant.org), version 2.0, available at https://www.contributor-covenant.org/version/2/0/code_of_conduct.html
+This Code of Conduct is adapted from the [Contributor Covenant][homepage], version 2.0,
+available at [https://contributor-covenant.org/version/2/0/][version].
 
-## Attribution
-
-This Code of Conduct is adapted from the Contributor Convenant (version 2.0), available at https://www.contributor-covenant.org/version/2/0/code_of_conduct.html
+[homepage]: https://www.contributor-covenant.org
+[version]: https://www.contributor-covenant.org/version/2/0/
+For answers on how to apply a Code of Conduct to your community,
+please consult the [Contributor Covenant Code of Conduct FAQ][faq].
+[faq]: https://www.contributor-covenant.org/faq

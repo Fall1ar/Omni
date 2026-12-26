@@ -126,4 +126,4 @@ The form sends `greet` with `{"name": "Ada"}`; `on_request` returns the message 
 - [ ] Omni imports the plugin and shows it as `ready` after **Start**.
 - [ ] Submitting `Ada` returns `Hello, Ada!` in the app log.
 
-For every manifest field, see the [plugin reference](../PLUGIN%20README.md). For repository setup or contributing a change to Omni, see [CONTRIBUTING.md](../CONTRIBUTING.md).
+For every manifest field, see the [plugin reference](../plugins/README.md). For repository setup or contributing a change to Omni, see [CONTRIBUTING.md](../CONTRIBUTING.md).

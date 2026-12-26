@@ -1,4 +1,8 @@
 [![CI](https://github.com/Fall1ar/Omni/actions/workflows/ci.yml/badge.svg)](https://github.com/Fall1ar/Omni/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-0.1.2-blue.svg)](CHANGELOG.md)
+[![Node](https://img.shields.io/badge/node-%3E%3D18-green.svg)](https://nodejs.org)
+[![Python](https://img.shields.io/badge/python-%3E%3D3.10-blue.svg)](https://www.python.org)
 
 [English](README.md) | [Русский](README.ru.md)
 
@@ -7,6 +11,10 @@
 Omni is a local desktop plugin manager built with Tauri v2, Rust, vanilla HTML/CSS/JS, and Python worker plugins.
 
 The core app discovers plugins from `plugins/`, starts them as child Python processes, talks to them through JSON-lines over stdin/stdout, and shows their state in the UI.
+
+## Demo
+
+![Omni demo](docs/media/omni-demo.gif)
 
 ## What is inside
 
@@ -22,7 +30,7 @@ The core app discovers plugins from `plugins/`, starts them as child Python proc
 - Windows or Linux for the desktop build (see platform status below)
 - Node.js 18+
 - Rust stable
-- Python 3.10+ available as `python` in PATH
+- Python 3.10+ available as `python3` in PATH
 
 ### Platform status
 
@@ -190,6 +198,3 @@ The labels do the sorting: `good first issue`, `junior`, `difficulty: easy|mediu
 
 Issues, comments and pull request descriptions can be written in Russian, Kazakh or English - the
 answer comes in the same language.
-
-Some guides (the plugin guide, the protocol reference, the architecture diagram) are being written
-right now by new contributors - they are in the task list too.
