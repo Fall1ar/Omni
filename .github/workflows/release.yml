@@ -79,6 +79,11 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Download bundles
         uses: actions/download-artifact@v4
         with:
@@ -87,11 +92,6 @@ jobs:
 
       - name: List bundles
         run: ls -lR artifacts
-
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Create GitHub release
         env:
