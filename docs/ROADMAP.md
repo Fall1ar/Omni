@@ -49,7 +49,7 @@ This milestone improves what the Hub accepts and serves, connects key plugin met
 
 ## Beyond the milestones
 
-The public Hub deployment runs on [Fly.io](https://fly.io) (its URL is listed in the [Omni-Hub README](https://github.com/Fall1ar/Omni-Hub)); the API docs live at `/docs` there. Setup and deployment details are in the [Omni Hub DEPLOY.md](https://github.com/Fall1ar/Omni-Hub/blob/main/DEPLOY.md).
+The public Hub deployment runs on [Fly.io](https://fly.io); its URL is listed in the [Omni-Hub README](https://github.com/Fall1ar/Omni-Hub), and the API docs live at `/docs` there.
 
 Further directions are ideas, not dated release commitments:
 

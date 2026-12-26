@@ -41,7 +41,9 @@ sudo apt-get install build-essential curl wget file libssl-dev libxdo-dev \
   libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev
 ```
 
-## Install
+## Install from source
+
+Prebuilt builds are published under [Downloads](#downloads).
 
 ```powershell
 npm install
@@ -87,6 +89,15 @@ Do not run plain `cargo check` from the root folder, because `Cargo.toml` is ins
 npm run build
 ```
 
+## Downloads
+
+Prebuilt desktop builds for Windows and Linux are published on the
+[GitHub Releases](https://github.com/Fall1ar/Omni/releases) page. Windows is the primary target;
+Linux builds are produced by the same release workflow, but the Linux runtime is not covered by an
+automated UI test yet.
+
+To build from source, see [Build](#build) above.
+
 ## Project Structure
 
 ```text
@@ -109,21 +120,12 @@ It lives in the separate repository [Fall1ar/Omni-Hub](https://github.com/Fall1a
 has the setup, run and deployment instructions (clone it there and run
 `pip install -e ".[dev]"`, `alembic upgrade head`, `uvicorn app.main:app --reload`).
 
-The Hub is deployed on [Fly.io](https://fly.io) and its URL is published in the
-[Omni-Hub README](https://github.com/Fall1ar/Omni-Hub) once the first deploy finishes; the same
-domain serves the REST API (`/api/*`) and the MCP endpoint (`/mcp`). The database is PostgreSQL
-(Neon free tier); SQLite with a volume is supported for single-host deployments.
-
-The Docker image applies migrations on boot, listens on `$PORT` and works with any hosted PostgreSQL.
-See the [Omni Hub DEPLOY.md](https://github.com/Fall1ar/Omni-Hub/blob/main/DEPLOY.md) for the
-Fly.io (recommended), Neon, Render, Hugging Face Spaces and Railway steps.
+The Hub runs as a Docker image that applies migrations on boot, listens on `$PORT` and works with any
+hosted PostgreSQL. Its current URL is published in the
+[Omni-Hub README](https://github.com/Fall1ar/Omni-Hub).
 
 The Hub speaks the Model Context Protocol over streamable HTTP at `/mcp`, so any MCP client can search
-the registry and read plugin cards:
-
-```bash
-claude mcp add --transport http omni-hub https://<omni-hub-fly-domain>/mcp
-```
+the registry and read plugin cards. Point your MCP client at the Hub URL published in the Omni-Hub README.
 
 
 Each plugin is a folder with a `manifest.json` and Python entrypoint:

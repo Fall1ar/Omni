@@ -23,7 +23,14 @@ Omni — это локальный менеджер плагинов для на
 - Rust stable
 - Python 3.10+; команда `python` должна быть доступна в PATH
 
-## Установка
+## Скачивание
+
+Готовые сборки для Windows и Linux публикуются на [странице GitHub Releases](https://github.com/Fall1ar/Omni/releases).
+Windows — основная цель; сборки под Linux тоже делаются тем же workflow, но рантайм Linux не покрыт автоматизированным UI-тестом.
+
+Сборка из исходников — ниже.
+
+## Установка из исходников
 
 ```powershell
 npm install
@@ -57,7 +64,7 @@ cargo check --manifest-path src-tauri\Cargo.toml
 
 Не запускайте обычный `cargo check` из корневой папки: файл `Cargo.toml` находится в `src-tauri/`.
 
-## Сборка
+## Сборка из исходников
 
 ```powershell
 npm run build
@@ -83,17 +90,10 @@ Omni Hub — это отдельный HTTP-реестр только для ч�
 по установке, запуску и деплою: клонируйте его и выполните
 `pip install -e ".[dev]"`, `alembic upgrade head`, `uvicorn app.main:app --reload`.
 
-Хуб развёрнут на [Fly.io](https://fly.io); адрес публикуется в [README Omni-Hub](https://github.com/Fall1ar/Omni-Hub) после первого деплоя, и на нём же работают REST API
-(`/api/*`) и конечная точка MCP (`/mcp`). База данных — PostgreSQL (бесплатный тариф Neon).
+Докер-образ применяет миграции при старте, слушает `$PORT` и работает с любым размещённым PostgreSQL.
+Актуальный адрес публикуется в [README Omni-Hub](https://github.com/Fall1ar/Omni-Hub).
 
-Docker-образ применяет миграции при старте, слушает `$PORT` и работает с любым размещённым PostgreSQL.
-Пошаговые инструкции по развёртыванию (Fly.io рекомендуется, также Neon/Render/Hugging Face/Railway): [Omni Hub DEPLOY.md](https://github.com/Fall1ar/Omni-Hub/blob/main/DEPLOY.md).
-
-Hub поддерживает Model Context Protocol поверх Streamable HTTP по адресу `/mcp`, поэтому любой MCP-клиент может искать записи реестра и читать карточки плагинов:
-
-```bash
-claude mcp add --transport http omni-hub https://<домен-omni-hub-on-fly>/mcp
-```
+Hub поддерживает Model Context Protocol поверх Streamable HTTP по адресу `/mcp`, поэтому любой MCP-клиент может искать записи реестра и читать карточки плагинов. Укажите в клиенте адрес из README Omni-Hub.
 
 ## Структура плагина
 
