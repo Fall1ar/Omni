@@ -116,13 +116,7 @@ For the local desktop request path and the separation from the remote HTTP/MCP s
 Omni Hub — separate read-only HTTP registry for discovering Omni plugins and their versions.
 It complements the desktop application and does not change its local plugin manager.
 The service uses FastAPI, SQLAlchemy 2.0, Alembic, and PostgreSQL; local development can use SQLite.
-It lives in the separate repository [Fall1ar/Omni-Hub](https://github.com/Fall1ar/Omni-Hub), which
-has the setup, run and deployment instructions (clone it there and run
-`pip install -e ".[dev]"`, `alembic upgrade head`, `uvicorn app.main:app --reload`).
-
-The Hub runs as a Docker image that applies migrations on boot, listens on `$PORT` and works with any
-hosted PostgreSQL. Its current URL is published in the
-[Omni-Hub README](https://github.com/Fall1ar/Omni-Hub).
+It lives in the separate repository [Fall1ar/Omni-Hub](https://github.com/Fall1ar/Omni-Hub).
 
 The Hub speaks the Model Context Protocol over streamable HTTP at `/mcp`, so any MCP client can search
 the registry and read plugin cards. Point your MCP client at the Hub URL published in the Omni-Hub README.
