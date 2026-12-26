@@ -59,24 +59,33 @@ The examples below are short excerpts, not complete manifests. See the linked pl
 
 ### Service
 
-Choose `service` for a worker that handles requests and can expose a generated form. For example, [media_downloader](plugins/media_downloader/) includes a `ui_schema` for its download form:
+Choose `service` for a worker that handles requests and can expose a generated form. A manifest with
+`ui_schema` describes the generated fields:
 
 ```json
 {
-  "name": "media_downloader",
+  "name": "my_service",
   "version": "0.1.0",
   "type": "service",
-  "entrypoint": "main.py"
+  "entrypoint": "main.py",
+  "ui_schema": {
+    "fields": [
+      { "name": "url", "type": "text", "label": "URL" }
+    ]
+  }
 }
 ```
 
 ### App
 
-Choose `app` when the plugin integrates with a dedicated application UI. [manga_viewer](plugins/manga_viewer/) uses this type and has frontend-specific UI handling; the frontend creates tab buttons for running `app` plugins, but currently creates tab content only for the built-in `manga_viewer` and `script_runner`:
+Choose `app` when the plugin integrates with a dedicated application UI. The frontend creates tab
+buttons for running `app` plugins, but tab content is wired per plugin name, so a new app type needs
+matching frontend support; the type alone does not create a screen. [script_runner](script_runner/)
+is a real app with its own terminal UI:
 
 ```json
 {
-  "name": "manga_viewer",
+  "name": "script_runner",
   "version": "0.1.0",
   "type": "app",
   "entrypoint": "main.py"
@@ -85,11 +94,12 @@ Choose `app` when the plugin integrates with a dedicated application UI. [manga_
 
 ### Tool
 
-Choose `tool` as a label for a small utility. There is currently no `tool` manifest in `plugins/`; the following is an illustrative adaptation of [hello_world](plugins/hello_world/), whose actual manifest uses `daemon`. Changing the label alone does not add a UI or change the plugin's implementation:
+Choose `tool` as a label for a small utility. There is currently no `tool` manifest in `plugins/`;
+the type only receives the common plugin card and icon, with no dedicated view or invocation flow:
 
 ```json
 {
-  "name": "hello_world",
+  "name": "my_tool",
   "version": "0.1.0",
   "type": "tool",
   "entrypoint": "main.py"
@@ -98,14 +108,16 @@ Choose `tool` as a label for a small utility. There is currently no `tool` manif
 
 ### Daemon
 
-Choose `daemon` as a label for a background-oriented worker. [hello_world](plugins/hello_world/) is a minimal request/response example with this type; its actual manifest sets `auto_start` to `false`:
+Choose `daemon` as a label for a background-oriented worker. The label does not make it persistent
+or launch it on startup:
 
 ```json
 {
-  "name": "hello_world",
+  "name": "my_daemon",
   "version": "0.1.0",
   "type": "daemon",
-  "entrypoint": "main.py"
+  "entrypoint": "main.py",
+  "auto_start": false
 }
 ```
 

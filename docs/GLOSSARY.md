@@ -5,7 +5,7 @@ Plain-language definitions for terms used throughout Omni's code and documentati
 | Term | Definition | Used in |
 |---|---|---|
 | Plugin | A folder containing a manifest and Python code that Omni can discover, start, and manage. | [`PLUGIN README.md`](../PLUGIN%20README.md) |
-| Manifest | The `manifest.json` file that describes a plugin's name, version, type, entrypoint, permissions, and optional UI. | [`plugins/hello_world/manifest.json`](../plugins/hello_world/manifest.json) |
+| Manifest | The `manifest.json` file that describes a plugin's name, version, type, entrypoint, permissions, and optional UI. | [`plugins/script_runner/manifest.json`](../plugins/script_runner/manifest.json) |
 | Entrypoint | The Python file Omni launches to start a plugin, usually `main.py`. | [`PLUGIN README.md`](../PLUGIN%20README.md) |
 | Bridge | The SDK class that reads requests from Omni and writes plugin responses back over standard input and output. | [`shared/omni_sdk/bridge.py`](../shared/omni_sdk/bridge.py) |
 | IPC | Inter-process communication: the channel the Rust core and a running plugin use to exchange messages. | [`shared/omni_sdk/bridge.py`](../shared/omni_sdk/bridge.py) |
@@ -16,7 +16,7 @@ Plain-language definitions for terms used throughout Omni's code and documentati
 | Plugin Hub | The desktop view for importing, exporting, grouping, and creating plugins; the same name is also used for the separate discovery service. | [`README.md`](../README.md) |
 | Task Manager | The desktop view that shows running plugin processes and lets a user start, stop, or restart them. | [`src/main.js`](../src/main.js) |
 | Theme | A validated set of layout and color settings that controls the desktop application's appearance. | [`src/themes/theme-schema.js`](../src/themes/theme-schema.js) |
-| Permission | A capability declared by a plugin, such as reading files or downloading from the network. | [`plugins/media_downloader/manifest.json`](../plugins/media_downloader/manifest.json) |
-| UI schema | Optional manifest data that tells Omni which form fields to generate when a service plugin accepts user input. | [`plugins/media_downloader/manifest.json`](../plugins/media_downloader/manifest.json) |
+| Permission | A capability declared by a plugin, such as reading files or downloading from the network. | [`plugins/script_runner/manifest.json`](../plugins/script_runner/manifest.json) |
+| UI schema | Optional manifest data that tells Omni which form fields to generate when a service plugin accepts user input. | No checked-in example; the shape is documented in [PLUGIN README](PLUGIN%20README.md#service). |
 | Importer | The Hub command that reads local plugin manifests and stores their metadata and versions in the registry. | [`app/importer.py`](https://github.com/Fall1ar/Omni-Hub/blob/main/app/importer.py) |
 | Registry | The Hub database of plugins, versions, and collections exposed through the read-only HTTP API. | [`app/models.py`](https://github.com/Fall1ar/Omni-Hub/blob/main/app/models.py) |
