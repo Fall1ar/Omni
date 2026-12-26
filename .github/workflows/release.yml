@@ -61,7 +61,10 @@ jobs:
       - name: Collect bundles
         run: |
           mkdir -p dist
-          find src-tauri/target/release/bundle -type f -exec cp -t dist {} +
+          find src-tauri/target/release/bundle -type f \
+            \( -name '*.deb' -o -name '*.exe' -o -name '*.AppImage' \
+               -o -name '*.rpm' -o -name '*.msi' -o -name '*.dmg' \) \
+            -exec cp -t dist {} +
 
       - name: Upload bundles
         uses: actions/upload-artifact@v4
