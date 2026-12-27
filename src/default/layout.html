@@ -1,60 +1,183 @@
 <div class="app" id="omni-shell">
-    <header class="topbar">
-        <div class="topbar__brand">
-            <span class="topbar__glyph">◈</span>
-            <span class="topbar__name">Omni</span>
-            <span class="topbar__version">v0.1.2</span>
-        </div>
-        <div class="topbar__actions">
-            <button id="btn-refresh" class="icon-btn" title="Обновить плагины" aria-label="Обновить">↻</button>
-            <button id="btn-task-manager" class="icon-btn" title="Диспетчер задач" aria-label="Диспетчер задач">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-            </button>
-            <button id="btn-plugin-hub" class="icon-btn icon-btn--label" title="Plugin Hub">Hub</button>
-            <button id="btn-theme-settings" class="icon-btn" title="Настройки темы" aria-label="Настройки темы">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.02a1.7 1.7 0 0 0-1.73.5l-.06.07h-3.4l-.04-.08a1.7 1.7 0 0 0-1.4-1.06 1.7 1.7 0 0 0-1.52.56l-.06.06-2.94-1.7.02-.08a1.7 1.7 0 0 0-.5-1.73l-.07-.06v-3.4l.08-.04a1.7 1.7 0 0 0 1.06-1.4 1.7 1.7 0 0 0-.56-1.52l-.06-.06 1.7-2.94.08.02a1.7 1.7 0 0 0 1.73-.5l.06-.07h3.4l.04.08a1.7 1.7 0 0 0 1.4 1.06 1.7 1.7 0 0 0 1.52-.56l-.06-.06 2.94 1.7-.02.08a1.7 1.7 0 0 0 .5 1.73l.07.06v3.4z"/></svg>
-            </button>
-        </div>
-    </header>
+  <!-- Верхняя панель приложения (Topbar) -->
+  <header class="topbar" data-tauri-drag-region>
+    <div class="topbar-left">
+      <div class="brand" title="Omni Desktop">
+        <span class="brand-badge">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+            <polyline points="2 17 12 22 22 17"></polyline>
+            <polyline points="2 12 12 17 22 12"></polyline>
+          </svg>
+        </span>
+        <span class="brand-name">Omni</span>
+        <span class="brand-tag">STUDIO</span>
+      </div>
 
-    <nav class="tabs-nav" id="tabs-nav" hidden></nav>
+      <!-- Навигация вкладок (системные + app-плагины) -->
+      <nav class="tabs-bar" id="tabs-nav" aria-label="Вкладки приложения">
+        <button type="button" class="tab-item active" data-tab="console" id="tab-btn-console">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="4 17 10 11 4 5"></polyline>
+            <line x1="12" y1="19" x2="20" y2="19"></line>
+          </svg>
+          <span>Рабочее пространство</span>
+        </button>
 
-    <div class="tab-content tab-content--active" data-tab-content="console">
-        <div class="workspace">
-            <aside class="sidebar">
-                <div class="sidebar__head">
-                    <span class="sidebar__title">Плагины</span>
-                </div>
-                <div id="plugin-list" class="plugin-list">
-                    <div class="plugin-list__empty">Нажмите ↻ для сканирования</div>
-                </div>
-            </aside>
+        <button type="button" class="tab-item" data-tab="tasks" id="tab-btn-tasks">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          </svg>
+          <span>Процессы</span>
+          <span class="tab-counter" id="running-count-badge">0</span>
+        </button>
 
-            <main class="main-content">
-                <div class="console">
-                    <div class="console__head">
-                        <span class="console__title">Консоль</span>
-                        <button id="btn-clear-log" class="btn btn--ghost btn--small">Очистить</button>
-                    </div>
-                    <div id="log-output" class="log-output"></div>
-                </div>
+        <div class="tabs-divider"></div>
 
-                <div class="send-panel" id="send-panel" hidden>
-                    <div class="send-panel__head">
-                        <span class="send-panel__name" id="send-panel-title"></span>
-                    </div>
-                    <div id="schema-form" class="schema-form">
-                        <div id="schema-fields" class="schema-fields"></div>
-                        <button id="btn-schema-submit" class="btn btn--primary" type="button">Отправить</button>
-                    </div>
-                </div>
-            </main>
-        </div>
+        <!-- Контейнер для динамических вкладок app-плагинов -->
+        <div class="ui-plugin-tabs" id="ui-plugin-tabs"></div>
+      </nav>
     </div>
 
-    <div class="tab-content" data-tab-content="task-manager">
-        <div class="task-manager"></div>
-    </div>
+    <!-- Глобальные кнопки управления -->
+    <div class="topbar-actions">
+      <button type="button" class="icon-btn" id="btn-refresh" title="Обновить список плагинов">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="23 4 23 10 17 10"></polyline>
+          <polyline points="1 20 1 14 7 14"></polyline>
+          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+        </svg>
+        <span class="btn-label">Обновить</span>
+      </button>
 
-    <div id="ui-plugin-tabs"></div>
+      <button type="button" class="icon-btn" id="btn-task-manager" title="Диспетчер задач">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+          <line x1="8" y1="21" x2="16" y2="21"></line>
+          <line x1="12" y1="17" x2="12" y2="21"></line>
+        </svg>
+        <span class="btn-label">Задачи</span>
+      </button>
+
+      <button type="button" class="icon-btn accent-subtle" id="btn-plugin-hub" title="Каталог плагинов (Plugin Hub)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+        </svg>
+        <span class="btn-label">Plugin Hub</span>
+      </button>
+
+      <button type="button" class="icon-btn only-icon" id="btn-theme-settings" title="Настройки темы и оформления">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Основная рабочая область (Sidebar + Main) -->
+  <div class="workspace">
+    <!-- Левый сайдбар со списком плагинов -->
+    <aside class="sidebar" aria-label="Плагины">
+      <div class="sidebar-header">
+        <div class="sidebar-title-row">
+          <span class="sidebar-title">ПЛАГИНЫ</span>
+          <span class="sidebar-stats" id="sidebar-plugin-stats">0 / 0</span>
+        </div>
+        <div class="sidebar-search">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" id="plugin-filter-input" class="sidebar-search-input" placeholder="Фильтр плагинов..." autocomplete="off" />
+        </div>
+      </div>
+
+      <!-- Контрактный контейнер списка плагинов -->
+      <div class="plugin-list" id="plugin-list"></div>
+
+      <div class="sidebar-footer">
+        <div class="status-indicator">
+          <span class="status-dot online"></span>
+          <span>Core v3 Ready</span>
+        </div>
+        <span class="worker-chip" id="active-worker-badge">Нет воркера</span>
+      </div>
+    </aside>
+
+    <!-- Правая основная панель -->
+    <main class="main-stage">
+      <!-- Вкладка 1: Консоль + Send Panel -->
+      <section class="view-pane active" id="view-console" data-view="console">
+        <div class="split-workspace">
+          <!-- Блок консоли логов -->
+          <div class="console-pane">
+            <div class="pane-header">
+              <div class="pane-title">
+                <span class="pane-dot"></span>
+                <span>Системный журнал (IPC / Logs)</span>
+              </div>
+              <div class="pane-controls">
+                <button type="button" class="btn-ghost-sm" id="btn-scroll-bottom" title="Прокрутить вниз">
+                  Вниз
+                </button>
+                <button type="button" class="btn-ghost-sm danger" id="btn-clear-log" title="Очистить консоль">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                  </svg>
+                  <span>Очистить</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Контрактный скроллящийся контейнер логов -->
+            <div class="log-output" id="log-output" role="log" aria-live="polite"></div>
+          </div>
+
+          <!-- Контрактная панель отправки команд воркеру (скрыта по умолчанию) -->
+          <div class="send-panel" id="send-panel" hidden>
+            <div class="pane-header send-panel-header">
+              <div class="pane-title">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="22" y1="2" x2="11" y2="13"></line>
+                  <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                </svg>
+                <span id="send-panel-title">Отправка команды</span>
+              </div>
+              <button type="button" class="btn-ghost-sm" id="btn-close-send-panel" title="Закрыть панель">✕</button>
+            </div>
+
+            <form class="schema-form" id="schema-form">
+              <div class="schema-fields" id="schema-fields"></div>
+              <div class="schema-actions">
+                <button type="submit" class="btn btn--primary" id="btn-schema-submit">
+                  Выполнить запрос
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Вкладка 2: Диспетчер задач (контрактный класс .task-manager) -->
+      <section class="view-pane" id="view-tasks" data-view="tasks" hidden>
+        <div class="pane-header">
+          <div class="pane-title">
+            <span>Диспетчер процессов и плагинов</span>
+          </div>
+          <span class="pane-subtitle">Мониторинг активных воркеров и аптайма</span>
+        </div>
+        <div class="task-manager-wrapper">
+          <div class="task-manager" id="task-manager-container"></div>
+        </div>
+      </section>
+
+      <!-- Контейнер для монтирования UI app-плагинов -->
+      <div class="plugin-views-host" id="plugin-views-host" hidden></div>
+    </main>
+  </div>
 </div>
