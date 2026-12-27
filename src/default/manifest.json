@@ -1,0 +1,15 @@
+{
+  "format": "omni-theme",
+  "version": 3,
+  "theme": {
+    "id": "default",
+    "name": "Omni Dark",
+    "description": "Современная тёмная тема Omni: компактная шапка, сайдбар плагинов, консоль логов, вкладки и диспетчер задач.",
+    "author": "Omni",
+    "files": {
+      "markup": "layout.html",
+      "styles": "theme.css",
+      "behavior": "theme.js"
+    }
+  }
+}

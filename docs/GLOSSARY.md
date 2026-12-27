@@ -15,7 +15,7 @@ Plain-language definitions for terms used throughout Omni's code and documentati
 | Collection | A named group of plugins used to organize entries in the desktop Plugin Hub or the remote registry. | [`app/models.py`](https://github.com/Fall1ar/Omni-Hub/blob/main/app/models.py) |
 | Plugin Hub | The desktop view for importing, exporting, grouping, and creating plugins; the same name is also used for the separate discovery service. | [`README.md`](../README.md) |
 | Task Manager | The desktop view that shows running plugin processes and lets a user start, stop, or restart them. | [`src/main.js`](../src/main.js) |
-| Theme | A validated set of layout and color settings that controls the desktop application's appearance. | [`src/themes/theme-schema.js`](../src/themes/theme-schema.js) |
+| Theme | A complete interface "mod": markup, styles and behavior that fully replace the application's appearance without changing its functionality. Stored as a JSON package (format `omni-theme`, version 3). See [`docs/THEMES.md`](THEMES.md) and [`src/default/`](../src/default/). |
 | Permission | A capability declared by a plugin, such as reading files or downloading from the network. | [`plugins/script_runner/manifest.json`](../plugins/script_runner/manifest.json) |
 | UI schema | Optional manifest data that tells Omni which form fields to generate when a service plugin accepts user input. | No checked-in example; the shape is documented in [plugins/README.md](../plugins/README.md#service). |
 | Importer | The Hub command that reads local plugin manifests and stores their metadata and versions in the registry. | [`app/importer.py`](https://github.com/Fall1ar/Omni-Hub/blob/main/app/importer.py) |

@@ -4,11 +4,14 @@
 mod ipc;
 mod plugin_manager;
 mod template;
+mod theme_manager;
 
 use plugin_manager::{PluginEvent, PluginInfo, PluginManager, PluginManifest, SharedPluginManager};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::{Emitter, Manager};
+use theme_manager::{ThemeInfo, ThemeManager};
 use tokio::sync::{mpsc, Mutex};
 
 // ── Tauri Commands ────────────────────────────────────────────────────────────
@@ -97,6 +100,39 @@ async fn export_plugin(name: String, destination: String, manager: tauri::State<
 #[tauri::command]
 fn create_plugin_template() -> Result<String, String> { template::create_plugin_template() }
 
+/// Список пользовательских тем из каталога themes/.
+#[tauri::command]
+fn list_themes(manager: tauri::State<'_, ThemeManager>) -> Result<Vec<ThemeInfo>, String> {
+    manager.list()
+}
+
+/// Содержимое файлов пользовательской темы по ролям (markup/styles/behavior).
+#[tauri::command]
+fn read_theme_files(
+    manager: tauri::State<'_, ThemeManager>,
+    theme_id: String,
+) -> Result<HashMap<String, String>, String> {
+    manager.read_files(&theme_id)
+}
+
+/// Импортирует тему из единого JSON-документа формата "omni-theme" версии 3.
+#[tauri::command]
+fn import_theme(
+    manager: tauri::State<'_, ThemeManager>,
+    json: String,
+) -> Result<ThemeInfo, String> {
+    manager.import(&json)
+}
+
+/// Удаляет пользовательскую тему из каталога themes/.
+#[tauri::command]
+fn delete_theme(
+    manager: tauri::State<'_, ThemeManager>,
+    theme_id: String,
+) -> Result<(), String> {
+    manager.delete(&theme_id)
+}
+
 // ── Инициализация ─────────────────────────────────────────────────────────────
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -119,9 +155,11 @@ pub fn run() {
 
             let plugins_dir = base_dir.join("plugins");
             let shared_dir = base_dir.join("shared");
+            let themes_dir = base_dir.join("themes");
 
-            // Создаём каталог plugins/ если его нет
+            // Создаём каталоги plugins/ и themes/ если их нет
             std::fs::create_dir_all(&plugins_dir).ok();
+            std::fs::create_dir_all(&themes_dir).ok();
 
             // Канал для событий от плагинов
             let (event_tx, mut event_rx) = mpsc::channel::<PluginEvent>(256);
@@ -134,6 +172,10 @@ pub fn run() {
 
             // Сохраняем manager как managed state
             app.manage(manager.clone());
+
+            // Хранилище пользовательских тем
+            let theme_manager = ThemeManager::new(themes_dir);
+            app.manage(theme_manager);
 
             // Фоновая задача: слушает события от плагинов и emit'ит их в UI
             // tauri::async_runtime — правильный runtime Tauri (не «голый» tokio::spawn)
@@ -178,6 +220,10 @@ pub fn run() {
             import_plugin,
             export_plugin,
             create_plugin_template,
+            list_themes,
+            read_theme_files,
+            import_theme,
+            delete_theme,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

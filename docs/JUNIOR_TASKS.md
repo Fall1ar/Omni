@@ -67,7 +67,7 @@ You can write in Russian, Kazakh, or English; the maintainer will reply in the s
 | # | Task | Difficulty | What it is |
 |---|---|---|---|
 | [#24](https://github.com/Fall1ar/Omni/issues/24) | UI: show plugin permissions before installing a plugin | medium | A plugin can ask for permissions, but the user cannot see them before installing. Show them in the plugin UI. |
-| [#25](https://github.com/Fall1ar/Omni/issues/25) | Frontend: keyboard navigation and ARIA in the Workbench theme | hard | The Workbench theme is the most compact one, and it is the least accessible. Make it usable without a mouse. |
+| [#25](https://github.com/Fall1ar/Omni/issues/25) | Frontend: accessibility of the theme system (v3) | hard | The Workbench/Studio layouts were removed in the theme v3 rebuild; revisit keyboard navigation and ARIA for the standard theme and any imported themes. |
 
 ## How a task looks
 

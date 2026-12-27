@@ -1,0 +1,60 @@
+<div class="app" id="omni-shell">
+    <header class="topbar">
+        <div class="topbar__brand">
+            <span class="topbar__glyph">◈</span>
+            <span class="topbar__name">Omni</span>
+            <span class="topbar__version">v0.1.2</span>
+        </div>
+        <div class="topbar__actions">
+            <button id="btn-refresh" class="icon-btn" title="Обновить плагины" aria-label="Обновить">↻</button>
+            <button id="btn-task-manager" class="icon-btn" title="Диспетчер задач" aria-label="Диспетчер задач">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            </button>
+            <button id="btn-plugin-hub" class="icon-btn icon-btn--label" title="Plugin Hub">Hub</button>
+            <button id="btn-theme-settings" class="icon-btn" title="Настройки темы" aria-label="Настройки темы">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.02a1.7 1.7 0 0 0-1.73.5l-.06.07h-3.4l-.04-.08a1.7 1.7 0 0 0-1.4-1.06 1.7 1.7 0 0 0-1.52.56l-.06.06-2.94-1.7.02-.08a1.7 1.7 0 0 0-.5-1.73l-.07-.06v-3.4l.08-.04a1.7 1.7 0 0 0 1.06-1.4 1.7 1.7 0 0 0-.56-1.52l-.06-.06 1.7-2.94.08.02a1.7 1.7 0 0 0 1.73-.5l.06-.07h3.4l.04.08a1.7 1.7 0 0 0 1.4 1.06 1.7 1.7 0 0 0 1.52-.56l-.06-.06 2.94 1.7-.02.08a1.7 1.7 0 0 0 .5 1.73l.07.06v3.4z"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <nav class="tabs-nav" id="tabs-nav" hidden></nav>
+
+    <div class="tab-content tab-content--active" data-tab-content="console">
+        <div class="workspace">
+            <aside class="sidebar">
+                <div class="sidebar__head">
+                    <span class="sidebar__title">Плагины</span>
+                </div>
+                <div id="plugin-list" class="plugin-list">
+                    <div class="plugin-list__empty">Нажмите ↻ для сканирования</div>
+                </div>
+            </aside>
+
+            <main class="main-content">
+                <div class="console">
+                    <div class="console__head">
+                        <span class="console__title">Консоль</span>
+                        <button id="btn-clear-log" class="btn btn--ghost btn--small">Очистить</button>
+                    </div>
+                    <div id="log-output" class="log-output"></div>
+                </div>
+
+                <div class="send-panel" id="send-panel" hidden>
+                    <div class="send-panel__head">
+                        <span class="send-panel__name" id="send-panel-title"></span>
+                    </div>
+                    <div id="schema-form" class="schema-form">
+                        <div id="schema-fields" class="schema-fields"></div>
+                        <button id="btn-schema-submit" class="btn btn--primary" type="button">Отправить</button>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <div class="tab-content" data-tab-content="task-manager">
+        <div class="task-manager"></div>
+    </div>
+
+    <div id="ui-plugin-tabs"></div>
+</div>

@@ -20,7 +20,7 @@ The core app discovers plugins from `plugins/`, starts them as child Python proc
 
 - Plugin Hub: import, export, collections, marketplace-style installed plugin view, and plugin template export.
 - Task Manager: process table with status, PID, type, uptime, path, search, sorting, start, end task, and restart.
-- Themes: switch between Classic, Workbench, and Studio interface layouts; selection persists between launches, and complete themes can be imported/exported as validated JSON. Each layout has its own HTML, CSS, and JavaScript under `src/themes/`; shared plugin operations stay in the application core.
+- Themes: a theme is a full interface "mod" — markup, styles and behavior. The standard theme lives in `src/default/`; imported themes are stored in the `themes/` folder. Anyone can create a theme from a template, edit it, export and import it as a validated JSON package. Plugin functionality is unchanged by the theme. See [`docs/THEMES.md`](docs/THEMES.md).
 - Script Runner plugin: runs one selected `.py` file and keeps recent files for reuse.
 - Python SDK: `shared/omni_sdk/bridge.py` gives plugins a small request/response bridge.
 - [JSON Lines protocol](docs/PROTOCOL.md) - message shapes, plugin lifecycle states, and where the IPC is implemented.

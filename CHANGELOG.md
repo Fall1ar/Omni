@@ -14,3 +14,9 @@ All notable changes to this project will be documented in this file.
 - Removed the hub test job from CI (the hub now has its own CI in its repository)
 - Moved "PLUGIN README.md" to plugins/README.md
 - Updated README.md, README.ru.md, CONTRIBUTING.md, and docs to reference the new hub repository instead of local hub paths
+
+## [Unreleased]
+
+### Changed
+
+- **Theme system v3 (interface mods)**: a theme is now a full interface package — markup, styles and behavior. The standard theme lives in `src/default/`; imported themes are stored in the `themes/` folder next to `plugins/`. Themes can be created from a template, edited, exported and imported as a validated JSON package (`omni-theme` v3). Rust commands `list_themes`, `read_theme_files`, `import_theme`, `delete_theme` manage on-disk themes. Removed the built-in Classic/Workbench/Studio layouts and the color-only theme settings. See [`docs/THEMES.md`](docs/THEMES.md).
