@@ -292,9 +292,8 @@ async function openPluginHub() {
     hub.querySelector("[data-hub-template]").addEventListener("click", async () => {
         try { const path = await invoke("create_plugin_template"); Omni.toast.success(`Template saved: ${path}`); } catch (err) { Omni.toast.error(String(err)); }
     });
-    hub.querySelector("[data-hub-new-folder]").addEventListener("click", async () => {
-        const name = window.prompt("Collection name:"); if (!name) return;
-        try { await invoke("create_collection", { name }); closeHub(); await refreshPlugins(); openPluginHub(); } catch (err) { Omni.toast.error(String(err)); }
+    hub.querySelector("[data-hub-new-folder]").addEventListener("click", () => {
+        emit("collection:create-request", { hub, close: closeHub });
     });
     hub.querySelector("[data-hub-import]").addEventListener("click", async () => {
         const source = hub.querySelector("[data-hub-path]").value.trim();
@@ -539,6 +538,10 @@ const themeApi = {
         restart: restartPlugin,
         refresh: refreshPlugins,
         uptime: (name) => (name && pluginStartTimes[name]) ? Date.now() - pluginStartTimes[name] : null
+    },
+    collections: {
+        list: () => invoke("list_collections"),
+        create: (name) => invoke("create_collection", { name })
     },
     worker: {
         current: () => currentWorkerPlugin,

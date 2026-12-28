@@ -16,20 +16,12 @@
 
       <!-- Навигация вкладок (системные + app-плагины) -->
       <nav class="tabs-bar" id="tabs-nav" aria-label="Вкладки приложения">
-        <button type="button" class="tab-item active" data-tab="console" id="tab-btn-console">
+        <button type="button" class="tab-item active" data-tab="console" id="tab-btn-console" aria-selected="true">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polyline points="4 17 10 11 4 5"></polyline>
             <line x1="12" y1="19" x2="20" y2="19"></line>
           </svg>
-          <span>Рабочее пространство</span>
-        </button>
-
-        <button type="button" class="tab-item" data-tab="tasks" id="tab-btn-tasks">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-          </svg>
-          <span>Процессы</span>
-          <span class="tab-counter" id="running-count-badge">0</span>
+          <span data-i18n="workspace">Рабочее пространство</span>
         </button>
 
         <div class="tabs-divider"></div>
@@ -41,35 +33,36 @@
 
     <!-- Глобальные кнопки управления -->
     <div class="topbar-actions">
-      <button type="button" class="icon-btn" id="btn-refresh" title="Обновить список плагинов">
+      <button type="button" class="icon-btn" id="btn-refresh" title="Обновить список плагинов" data-i18n-title="refreshTitle">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <polyline points="23 4 23 10 17 10"></polyline>
           <polyline points="1 20 1 14 7 14"></polyline>
           <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
         </svg>
-        <span class="btn-label">Обновить</span>
+        <span class="btn-label" data-i18n="refresh">Обновить</span>
       </button>
 
-      <button type="button" class="icon-btn" id="btn-task-manager" title="Диспетчер задач">
+      <button type="button" class="icon-btn task-nav-btn" id="btn-task-manager" title="Task manager" data-i18n-title="taskManagerTitle" aria-pressed="false">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
           <line x1="8" y1="21" x2="16" y2="21"></line>
           <line x1="12" y1="17" x2="12" y2="21"></line>
         </svg>
-        <span class="btn-label">Задачи</span>
+        <span class="btn-label" data-i18n="tasks">Задачи</span>
+        <span class="tab-counter" id="running-count-badge">0</span>
       </button>
 
-      <button type="button" class="icon-btn accent-subtle" id="btn-plugin-hub" title="Каталог плагинов (Plugin Hub)">
+      <button type="button" class="icon-btn accent-subtle" id="btn-plugin-hub" title="Каталог плагинов (Plugin Hub)" data-i18n-title="hubTitle">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <rect x="3" y="3" width="7" height="7" rx="1"></rect>
           <rect x="14" y="3" width="7" height="7" rx="1"></rect>
           <rect x="14" y="14" width="7" height="7" rx="1"></rect>
           <rect x="3" y="14" width="7" height="7" rx="1"></rect>
         </svg>
-        <span class="btn-label">Plugin Hub</span>
+        <span class="btn-label" data-i18n="pluginHub">Plugin Hub</span>
       </button>
 
-      <button type="button" class="icon-btn only-icon" id="btn-theme-settings" title="Настройки темы и оформления">
+      <button type="button" class="icon-btn only-icon" id="btn-theme-settings" title="Настройки" aria-label="Настройки" data-i18n-title="settings" data-i18n-aria="settings">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="12" cy="12" r="3"></circle>
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
@@ -81,10 +74,10 @@
   <!-- Основная рабочая область (Sidebar + Main) -->
   <div class="workspace">
     <!-- Левый сайдбар со списком плагинов -->
-    <aside class="sidebar" aria-label="Плагины">
+    <aside class="sidebar" aria-label="Plugins" data-i18n-aria="plugins">
       <div class="sidebar-header">
         <div class="sidebar-title-row">
-          <span class="sidebar-title">ПЛАГИНЫ</span>
+          <span class="sidebar-title" data-i18n="plugins">ПЛАГИНЫ</span>
           <span class="sidebar-stats" id="sidebar-plugin-stats">0 / 0</span>
         </div>
         <div class="sidebar-search">
@@ -92,7 +85,7 @@
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
-          <input type="text" id="plugin-filter-input" class="sidebar-search-input" placeholder="Фильтр плагинов..." autocomplete="off" />
+          <input type="text" id="plugin-filter-input" class="sidebar-search-input" placeholder="Фильтр плагинов..." data-i18n-placeholder="filterPlugins" autocomplete="off" />
         </div>
       </div>
 
@@ -100,11 +93,11 @@
       <div class="plugin-list" id="plugin-list"></div>
 
       <div class="sidebar-footer">
-        <div class="status-indicator">
-          <span class="status-dot online"></span>
-          <span>Core v3 Ready</span>
+        <div class="status-indicator build-info">
+          <span class="status-dot online" id="build-channel-dot"></span>
+          <span class="build-version" id="build-version-label">Omni v0.2.1-beta · Beta</span>
         </div>
-        <span class="worker-chip" id="active-worker-badge">Нет воркера</span>
+        <span class="worker-chip" id="active-worker-badge" hidden aria-hidden="true"></span>
       </div>
     </aside>
 
@@ -118,24 +111,24 @@
             <div class="pane-header">
               <div class="pane-title">
                 <span class="pane-dot"></span>
-                <span>Системный журнал (IPC / Logs)</span>
+                <span data-i18n="consoleTitle">System log</span>
               </div>
               <div class="pane-controls">
-                <button type="button" class="btn-ghost-sm" id="btn-scroll-bottom" title="Прокрутить вниз">
-                  Вниз
-                </button>
-                <button type="button" class="btn-ghost-sm danger" id="btn-clear-log" title="Очистить консоль">
+                <button type="button" class="btn-ghost-sm danger" id="btn-clear-log" title="Очистить консоль" data-i18n-title="clearLog">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <polyline points="3 6 5 6 21 6"></polyline>
                     <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
                   </svg>
-                  <span>Очистить</span>
+                  <span data-i18n="clearLog">Очистить</span>
                 </button>
               </div>
             </div>
 
             <!-- Контрактный скроллящийся контейнер логов -->
             <div class="log-output" id="log-output" role="log" aria-live="polite"></div>
+            <button type="button" class="log-scroll-bottom" id="btn-scroll-bottom" title="Scroll to bottom" aria-label="Scroll to bottom" data-i18n-title="scrollBottom" data-i18n-aria="scrollBottom" tabindex="-1" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+            </button>
           </div>
 
           <!-- Контрактная панель отправки команд воркеру (скрыта по умолчанию) -->
@@ -146,16 +139,16 @@
                   <line x1="22" y1="2" x2="11" y2="13"></line>
                   <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
                 </svg>
-                <span id="send-panel-title">Отправка команды</span>
+                <span id="send-panel-title" data-i18n="sendTitle">Отправка команды</span>
               </div>
-              <button type="button" class="btn-ghost-sm" id="btn-close-send-panel" title="Закрыть панель">✕</button>
+              <button type="button" class="btn-ghost-sm" id="btn-close-send-panel" title="Закрыть панель" data-i18n-title="closePanel">✕</button>
             </div>
 
             <form class="schema-form" id="schema-form">
               <div class="schema-fields" id="schema-fields"></div>
               <div class="schema-actions">
                 <button type="submit" class="btn btn--primary" id="btn-schema-submit">
-                  Выполнить запрос
+                  <span data-i18n="sendRequest">Выполнить запрос</span>
                 </button>
               </div>
             </form>
@@ -167,9 +160,9 @@
       <section class="view-pane" id="view-tasks" data-view="tasks" hidden>
         <div class="pane-header">
           <div class="pane-title">
-            <span>Диспетчер процессов и плагинов</span>
+            <span data-i18n="taskManagerTitle">Диспетчер задач</span>
           </div>
-          <span class="pane-subtitle">Мониторинг активных воркеров и аптайма</span>
+          <span class="pane-subtitle" data-i18n="taskManagerSubtitle">Мониторинг активных воркеров и аптайма</span>
         </div>
         <div class="task-manager-wrapper">
           <div class="task-manager" id="task-manager-container"></div>
@@ -180,4 +173,48 @@
       <div class="plugin-views-host" id="plugin-views-host" hidden></div>
     </main>
   </div>
+
+  <section class="app-settings-backdrop" id="omni-settings-dialog" role="dialog" aria-modal="true" aria-labelledby="app-settings-title" hidden>
+    <div class="app-settings-dialog">
+      <header class="app-settings-header">
+        <div>
+          <span class="app-settings-eyebrow" data-i18n="settingsEyebrow">OMNI / ПАРАМЕТРЫ</span>
+          <h2 id="app-settings-title" data-i18n="settings">Настройки</h2>
+          <p data-i18n="settingsIntro">Язык, оформление и поведение приложения.</p>
+        </div>
+        <button type="button" class="btn-ghost-sm" id="btn-close-app-settings" aria-label="Закрыть" data-i18n-title="close">✕</button>
+      </header>
+
+      <div class="app-settings-list">
+        <section class="app-setting-row">
+          <div class="app-setting-copy">
+            <h3 data-i18n="language">Язык интерфейса</h3>
+            <p data-i18n="languageHelp">Выберите язык подписей и системных сообщений темы.</p>
+          </div>
+          <select class="input app-setting-select" id="setting-language" aria-label="Язык интерфейса" data-i18n-aria="language">
+            <option value="en">English</option>
+            <option value="ru">Русский</option>
+            <option value="es">Español</option>
+            <option value="zh">中文（简体）</option>
+            <option value="ja">日本語</option>
+            <option value="de">Deutsch</option>
+          </select>
+        </section>
+
+        <section class="app-setting-row">
+          <div class="app-setting-copy">
+            <h3 data-i18n="appearance">Оформление</h3>
+            <p data-i18n="appearanceHelp">Выберите встроенную или импортированную тему Omni.</p>
+          </div>
+          <button type="button" class="btn" id="btn-open-theme-manager" data-i18n="manageThemes">Управлять темами</button>
+        </section>
+
+      </div>
+
+      <footer class="app-settings-footer">
+        <span class="app-settings-saved" id="app-settings-saved" aria-live="polite"></span>
+        <button type="button" class="btn btn--primary" id="btn-done-app-settings" data-i18n="done">Готово</button>
+      </footer>
+    </div>
+  </section>
 </div>

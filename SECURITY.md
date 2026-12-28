@@ -1,44 +1,28 @@
-# Security
+# Security policy
 
-## Model
+## Scope
 
-Omni is a local desktop application. Plugins are separate Python child processes that the Rust core
-starts inside the `plugins/` directory; the plugin code is only ever run from your own machine,
-never from a remote host.
+Omni is a desktop application that discovers Python plugins under `plugins/`, starts them as child processes, and loads user-selected interface themes. The application does not provide an operating-system sandbox for plugin or theme code.
 
-## Principle of Least Privilege
+## Plugin trust
 
-- Install and run only the packages you need: Node.js 18+, Rust stable, Python 3.10+.
-- Keep plugin folders clean; plugin code is unreviewed third-party code and should be inspected
-  before import.
+- Importing a plugin copies its files into the local plugin directory. Inspect third-party source before importing or starting it.
+- Manifest `permissions` are shown during import as a declaration of intended capabilities. Omni does not enforce them. A running plugin can access the files, network, and processes available to the current operating-system user.
+- Script Runner executes the Python file selected by the user. Run only scripts you trust.
+- Python dependencies and interpreters are managed by the user; Omni does not install or isolate them.
 
-## Plugin permissions
+## Theme trust
 
-- A manifest's `permissions` field declares what a plugin *intends* to use (for example
-  `fs:read`, `fs:execute`). The import flow shows these to you and asks for confirmation.
-- **Omni does not enforce the declared permissions.** Treat the review as informational:
-  a malicious or buggy plugin can do anything its Python interpreter can do.
-- The built-in `script_runner` plugin intentionally runs an operator-selected `.py` file —
-  only point it at scripts you trust.
+Imported themes include JavaScript that runs inside the desktop application's webview. Import only theme packages from sources you trust. Theme validation checks the package structure; it does not certify that the code is safe.
 
-## No secrets in the repository
+## Releases and build provenance
 
-- No secrets, API keys or personal data belong in this repository.
-- Plugin runtime data lives in ignored folders such as `plugins/*/data/` and `plugins/*/downloads/`.
+Release installers are built by GitHub Actions from tagged source. The beta packages are not code-signed or notarized. Verify that downloads come from the official [Omni GitHub releases](https://github.com/Fall1ar/Omni/releases) page.
 
-## Hub service
+## Reporting a vulnerability
 
-The Omni Hub registry (separate [repository](https://github.com/Fall1ar/Omni-Hub)) is a read-only
-FastAPI service. It validates manifests against `manifest.schema.json`, degrades to HTTP 503
-instead of 500 when its database is unavailable, and can restrict its `/mcp` endpoint with the
-`MCP_ALLOWED_HOSTS` environment variable. See the Omni-Hub repository for its security guidance.
+Please do not post exploit details, credentials, or private data in public issues. Use GitHub's private vulnerability reporting for this repository when available. Otherwise contact the maintainer through the contact details on the [Fall1ar GitHub profile](https://github.com/Fall1ar) and include affected version, platform, reproduction steps, and impact.
 
-## Vulnerability scanning
+## Security checks
 
-CI runs `cargo check --all-targets` and the Rust test suite on Windows and Linux.
-
-## Reporting
-
-Please do not report security vulnerabilities through public GitHub issues.
-Report them to the maintainer (Fall1ar) via a private channel; or open a normal issue if a
-private route is not available.
+CI runs Rust checks and tests on Windows and Linux, plus frontend importer tests. These checks are not a security audit and do not verify the behavior of third-party plugins or themes.

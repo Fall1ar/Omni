@@ -1,48 +1,42 @@
 # Create your first Omni plugin
 
-This walkthrough builds a small Python plugin that answers a greeting request from Omni. You will create two files, import the folder, start the plugin, and check its response in Omni's log.
+This walkthrough creates a small Python service plugin, imports it into Omni, starts it, and sends a request through the generated form.
 
-Omni runs each plugin as a separate Python process. [`OmniBridge`](../shared/omni_sdk/bridge.py) handles the JSON Lines messages between your `on_request` method and the desktop app, so the example does not need its own IPC code.
+Omni runs each plugin as a separate Python process. The [`OmniBridge` SDK](../shared/omni_sdk/bridge.py) handles JSON Lines on standard input and output so your plugin can focus on its request handler.
 
-## Before you start
+## Requirements
 
-You need Omni running on Windows and Python 3.10 or newer available in `PATH` as the command `python`. The desktop core starts plugins by running `python`; setting a `python` version in the manifest does not choose or install an interpreter. Check the command in PowerShell:
+- Omni running on Windows, macOS, or Linux
+- Python 3.10 or newer available as `python` on Windows or `python3` on macOS/Linux
 
-```powershell
-python --version
+Confirm Python is available:
+
+```bash
+python3 --version
 ```
 
-If you run Omni from this repository, follow the project setup once from the repository root:
+On Windows, use `python --version` instead.
 
-```powershell
-npm install
-npm run dev
-```
+## 1. Create a plugin folder
 
-If you already have the desktop app, open it normally instead. The full project requirements and setup notes are in the [README](../README.md#requirements).
-
-## 1. Create the plugin folder
-
-Create a folder named `hello_omni`. Put `manifest.json` and `main.py` directly inside it:
+Create a folder named `hello_omni` with these two files:
 
 ```text
 hello_omni/
-  manifest.json
-  main.py
+├── manifest.json
+└── main.py
 ```
 
-You can create this folder anywhere you can find again, such as Documents. The folder name and the manifest's `name` below match on purpose.
+You can place the source folder anywhere. When importing it, Omni copies it into its managed `plugins/` directory. You can also create a collection in Plugin Hub and choose that collection during import.
 
 ## 2. Add `manifest.json`
-
-Save this complete JSON as `hello_omni/manifest.json`:
 
 ```json
 {
   "name": "hello_omni",
   "display_name": "Hello Omni",
   "version": "0.1.0",
-  "description": "Greets a name from Omni's service form.",
+  "description": "Greets a name sent from Omni.",
   "type": "service",
   "entrypoint": "main.py",
   "python": ">=3.10",
@@ -50,7 +44,7 @@ Save this complete JSON as `hello_omni/manifest.json`:
   "auto_start": false,
   "idle_timeout_sec": 300,
   "ui_schema": {
-    "method": "greet",
+    "methods": ["greet"],
     "fields": [
       {
         "name": "name",
@@ -58,28 +52,24 @@ Save this complete JSON as `hello_omni/manifest.json`:
         "label": "Name",
         "placeholder": "Ada"
       }
-    ],
-    "submit_button": "Send greeting"
+    ]
   }
 }
 ```
 
-The `ui_schema` makes a simple form for this `service` plugin. When you submit it, Omni calls the method named in `method` and sends the field values as `params`.
+The `ui_schema` asks Omni to show a method selector and a name field while this service is running. The complete manifest reference is in [Plugin types](PLUGIN_TYPES.md).
 
 ## 3. Add `main.py`
-
-Save this complete Python file as `hello_omni/main.py`:
 
 ```python
 from omni_sdk import OmniBridge
 
 
 class HelloOmni(OmniBridge):
-    def on_request(self, method: str, params: dict):
+    def on_request(self, method, params):
         if method == "greet":
             name = params.get("name", "World")
             return {"message": f"Hello, {name}!"}
-
         raise ValueError(f"Unknown method: {method}")
 
 
@@ -87,43 +77,38 @@ if __name__ == "__main__":
     HelloOmni().run()
 ```
 
-`OmniBridge` sends the startup-ready message and turns the returned dictionary into the response Omni displays. Raising an error for an unsupported method produces an error event instead of silently pretending the request succeeded.
+Do not use `print()` for debugging: stdout carries the JSON Lines protocol. Use `self.log("info", "message")` to send a log event to Omni.
 
-Do not use `print()` for debugging: the plugin's standard output is reserved for the JSON Lines protocol. Use `self.log("info", "message")` to write a message to Omni's log.
+## 4. Import and start it
 
-## 4. Import the folder into Omni
+1. Open **Plugin Hub**.
+2. Enter the full path to the `hello_omni` source folder. The selected folder must contain `manifest.json` directly.
+3. Choose a collection or keep **Root collection**, then select **Import**.
+4. Start **Hello Omni** from the sidebar and wait for its status to become ready.
 
-1. Open **Plugin Hub** in Omni.
-2. In the field labelled **Path to a plugin folder containing `manifest.json`**, enter the full path to the `hello_omni` folder—the folder that directly contains the two files.
-3. Leave the collection set to **Root collection**, then click **Import**.
-4. In the plugin list or **Task Manager**, find **Hello Omni** and click **Start**. Wait until its state is `ready`.
+The import is a copy. Editing the original folder later does not update the managed copy; import the updated plugin again after stopping the running process.
 
-Import copies the folder into Omni's managed plugin directory; it does not keep a live link to the original. After importing, edits to the original folder will not change the installed copy. To update the plugin, edit the installed folder shown in Task Manager's **Location** column, then stop and start the plugin again.
+## 5. Send a request
 
-## 5. Send a test request
-
-Once **Hello Omni** is running, its service form is available in Omni. Type `Ada` in the **Name** field and click **Send greeting**. The app log should show a response containing:
+With **Hello Omni** running, the shared service form appears in Omni. Select `greet`, enter `Ada`, and send the request. The system log should show a response like:
 
 ```json
-{"message": "Hello, Ada!"}
+{"message":"Hello, Ada!"}
 ```
 
-The form sends `greet` with `{"name": "Ada"}`; `on_request` returns the message object, and Omni logs that response. This gives you a full round trip through the same bridge the plugin uses when the app calls it.
+The request travels over the JSON Lines protocol described in [Protocol](PROTOCOL.md).
 
 ## Troubleshooting
 
-- **The plugin does not appear:** make sure you imported the folder that contains `manifest.json` directly, and that `hello_omni` is not already installed under the same name. The manifest `name` must be unique and should match the folder name.
-- **The plugin does not start:** confirm `python --version` works in PowerShell and reports Python 3.10 or newer. Omni launches the command `python`, so installing Python without adding it to `PATH` will not be enough.
-- **`No module named omni_sdk`:** start the plugin through Omni after importing it. Omni sets `PYTHONPATH` to the shared SDK folder when it launches the process; the app supplies that path for you.
-- **The request returns an error:** check that the form's `method` matches the branch in `on_request`, and that the field name matches the key read from `params`.
-- **You cannot see your latest edit:** import made a copy. Edit the managed copy shown in Task Manager's **Location** column, then restart the plugin.
+- **The plugin is missing:** make sure the selected source folder contains `manifest.json` directly and the plugin `name` is unique.
+- **The process does not start:** check `python --version` on Windows or `python3 --version` on macOS/Linux. Omni does not install Python for plugins.
+- **`No module named omni_sdk`:** start the plugin through Omni so the core can set `PYTHONPATH` to the bundled SDK directory.
+- **The request fails:** check that `ui_schema.methods` contains `greet` and that the plugin handles the same method name.
+- **Your edits do not appear:** import copies the folder. Import the updated source again after stopping the plugin.
 
-## Your check-list
+## Before sharing a plugin
 
-- [ ] `manifest.json` is valid JSON, and `name` matches the plugin folder.
-- [ ] `entrypoint` points to `main.py` in that folder.
-- [ ] `python --version` works and reports Python 3.10 or newer.
-- [ ] Omni imports the plugin and shows it as `ready` after **Start**.
-- [ ] Submitting `Ada` returns `Hello, Ada!` in the app log.
-
-For every manifest field, see the [plugin reference](../plugins/README.md). For repository setup or contributing a change to Omni, see [CONTRIBUTING.md](../CONTRIBUTING.md).
+- Confirm the manifest is valid JSON and `entrypoint` exists.
+- Keep stdout reserved for protocol messages; send diagnostics through the SDK logger or stderr.
+- List requested capabilities accurately. Omni displays declared permissions but does not enforce them.
+- Test the plugin on each operating system you claim to support.

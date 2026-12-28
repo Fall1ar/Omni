@@ -1,6 +1,62 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320">
-  <rect width="1200" height="320" fill="#1a1a2e"/>
-  <text x="600" y="160" font-family="Arial" font-size="56" fill="#fff" text-anchor="middle">Omni</text>
-  <text x="600" y="210" font-family="Arial" font-size="26" fill="#ccc" text-anchor="middle">Local plugin manager</text>
-  <text x="600" y="240" font-family="Arial" font-size="20" fill="#999" text-anchor="middle">v0.1.2 · MIT</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="420" viewBox="0 0 1440 420" role="img" aria-labelledby="title description">
+  <title id="title">Omni desktop plugin workspace</title>
+  <desc id="description">A dark desktop application preview with an expandable plugin collection tree and system log.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#111216"/><stop offset="1" stop-color="#1a1b22"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#202127"/><stop offset="1" stop-color="#191a20"/>
+    </linearGradient>
+    <radialGradient id="glow"><stop stop-color="#7278ff" stop-opacity=".20"/><stop offset="1" stop-color="#7278ff" stop-opacity="0"/></radialGradient>
+    <filter id="shadow" x="-.2" y="-.2" width="1.4" height="1.5"><feGaussianBlur stdDeviation="20"/></filter>
+  </defs>
+  <rect width="1440" height="420" rx="28" fill="url(#background)"/>
+  <circle cx="1120" cy="95" r="280" fill="url(#glow)"/>
+  <path d="M60 328H1380" stroke="#2b2c34"/>
+  <text x="88" y="151" fill="#f0f0f4" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="78" font-weight="700" letter-spacing="-4">Omni</text>
+  <rect x="90" y="180" width="48" height="4" rx="2" fill="#858aff"/>
+  <text x="88" y="231" fill="#c9cad2" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="24" font-weight="500">A focused workspace for local Python plugins.</text>
+  <text x="88" y="273" fill="#888a96" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="17">Tauri 2 · Rust · Python · MIT</text>
+  <rect x="88" y="345" width="130" height="34" rx="17" fill="#282a36" stroke="#3e4050"/>
+  <circle cx="108" cy="362" r="4" fill="#e9b765"/>
+  <text x="124" y="367" fill="#d7d8e0" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="600">0.2.1 BETA</text>
+  <ellipse cx="1003" cy="343" rx="324" ry="20" fill="#000" opacity=".35" filter="url(#shadow)"/>
+  <rect x="708" y="48" width="650" height="300" rx="14" fill="url(#panel)" stroke="#373842"/>
+  <path d="M708 88h650" stroke="#34353e"/>
+  <circle cx="732" cy="68" r="4" fill="#41434f"/><circle cx="748" cy="68" r="4" fill="#41434f"/><circle cx="764" cy="68" r="4" fill="#41434f"/>
+  <text x="788" y="73" fill="#c4c5ce" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="600">OMNI STUDIO</text>
+  <rect x="708" y="89" width="197" height="259" fill="#17181d"/>
+  <path d="M905 89v259" stroke="#34353e"/>
+  <text x="730" y="117" fill="#767883" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1">PLUGINS</text>
+  <rect x="725" y="131" width="164" height="28" rx="6" fill="#23242c" stroke="#34353e"/>
+  <circle cx="741" cy="145" r="5" fill="none" stroke="#747681" stroke-width="1.5"/>
+  <path d="m745 149 4 4" stroke="#747681" stroke-width="1.5"/>
+  <text x="757" y="149" fill="#737580" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="10">Filter plugins…</text>
+  <path d="m737 179 4 4 4-4" fill="none" stroke="#8b8d99" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M751 177h11l3 4h15v12h-29z" fill="none" stroke="#9297ff" stroke-width="1.2" stroke-linejoin="round"/>
+  <text x="788" y="188" fill="#e2e2e8" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="11" font-weight="600">utilities</text>
+  <rect x="853" y="176" width="20" height="16" rx="8" fill="#252630" stroke="#373842"/>
+  <text x="860" y="188" fill="#9b9ca7" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="9">1</text>
+  <path d="M750 199v71" stroke="#393a44"/>
+  <rect x="759" y="203" width="126" height="62" rx="7" fill="#1c1d23" stroke="#30313a"/>
+  <rect x="770" y="213" width="24" height="24" rx="6" fill="#262731" stroke="#383944"/>
+  <text x="777" y="230" fill="#a8aaff" font-family="Segoe UI Symbol,Arial,sans-serif" font-size="15">›_</text>
+  <text x="802" y="221" fill="#e6e6ec" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="10" font-weight="600">Script Runner</text>
+  <circle cx="806" cy="239" r="3" fill="#e9b765"/><text x="814" y="242" fill="#92939e" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="9">stopped</text>
+  <rect x="770" y="246" width="46" height="14" rx="4" fill="#28283b" stroke="#42436a"/>
+  <text x="782" y="256" fill="#b2b3ff" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="8" font-weight="600">Start</text>
+  <circle cx="925" cy="110" r="4" fill="#858aff"/>
+  <text x="940" y="114" fill="#d5d6de" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="600">System log</text>
+  <rect x="1272" y="99" width="65" height="22" rx="5" fill="#24252c" stroke="#383942"/>
+  <text x="1290" y="114" fill="#bfc0c9" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="9">Clear</text>
+  <text x="930" y="151" fill="#777985" font-family="ui-monospace,Consolas,monospace" font-size="10">14:32:08</text>
+  <text x="1018" y="151" fill="#8e91ff" font-family="ui-monospace,Consolas,monospace" font-size="10">system</text>
+  <text x="1073" y="151" fill="#c8c9d1" font-family="ui-monospace,Consolas,monospace" font-size="10">Discovered 4 plugin(s)</text>
+  <text x="930" y="179" fill="#777985" font-family="ui-monospace,Consolas,monospace" font-size="10">14:32:10</text>
+  <text x="1018" y="179" fill="#8e91ff" font-family="ui-monospace,Consolas,monospace" font-size="10">script_runner</text>
+  <text x="1104" y="179" fill="#c8c9d1" font-family="ui-monospace,Consolas,monospace" font-size="10">Plugin ready</text>
+  <text x="930" y="207" fill="#777985" font-family="ui-monospace,Consolas,monospace" font-size="10">14:32:13</text>
+  <text x="1018" y="207" fill="#8e91ff" font-family="ui-monospace,Consolas,monospace" font-size="10">system</text>
+  <text x="1073" y="207" fill="#c8c9d1" font-family="ui-monospace,Consolas,monospace" font-size="10">Workspace is ready</text>
 </svg>

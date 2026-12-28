@@ -1,22 +1,35 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+Notable user-facing changes are listed here. Version numbers follow Semantic Versioning; `-beta` marks a prerelease.
 
-## [0.1.2] - 2026-12-26
-- Removed the demo plugins `hello_world`, `omni_bomb`, `media_downloader` and `manga_viewer`, including their fake data, placeholder imagery and hardcoded frontend/docs references; `script_runner` remains as the documented example plugin
-- Removed the manga viewer UI tab, results rendering, response dispatch and associated CSS
-- Added branding to Tauri config
-- Updated npm package metadata
-- Enhanced CI with frontend linting and concurrency control
-- Added standard community files (CODE_OF_CONDUCT, SECURITY, FUNDING)
-- Moved the Omni Hub service to a separate repository (Fall1ar/Omni-Hub); removed the hub directory, root Dockerfile and Neon config from this repository
-- Removed @neon/config and @neon/env dependencies from package.json
-- Removed the hub test job from CI (the hub now has its own CI in its repository)
-- Moved "PLUGIN README.md" to plugins/README.md
-- Updated README.md, README.ru.md, CONTRIBUTING.md, and docs to reference the new hub repository instead of local hub paths
+## [0.2.1-beta] — 2026-12-28
 
-## [Unreleased]
+### Added
 
-### Changed
+- A redesigned desktop workspace with a plugin sidebar, task manager, system log, and in-app Plugin Hub.
+- Expandable nested collections in the plugin sidebar, including empty folders and subfolder creation.
+- Recursive plugin discovery and nested collection selection during import.
+- Settings for English, Russian, Spanish, Simplified Chinese, Japanese, and German.
+- A compact build version and release-channel indicator in the sidebar.
+- A cross-platform release workflow for Windows, Linux, and macOS bundles.
 
-- **Theme system v3 (interface mods)**: a theme is now a full interface package — markup, styles and behavior. The standard theme lives in `src/default/`; imported themes are stored in the `themes/` folder next to `plugins/`. Themes can be created from a template, edited, exported and imported as a validated JSON package (`omni-theme` v3). Rust commands `list_themes`, `read_theme_files`, `import_theme`, `delete_theme` manage on-disk themes. Removed the built-in Classic/Workbench/Studio layouts and the color-only theme settings. See [`docs/THEMES.md`](docs/THEMES.md).
+### Improved
+
+- Theme settings now return to the parent Settings window and close from the blurred backdrop.
+- Script Runner, Plugin Hub, task manager, command forms, and system log received clearer empty, loading, and interaction states.
+- Plugin processes launch through `python` on Windows and `python3` on macOS/Linux.
+- Bundled resources now preserve `plugins/` and `shared/` directories for installed builds.
+- Updated project documentation, contributor instructions, and release notes.
+
+### Beta notes
+
+- Desktop bundles are not code-signed or notarized.
+- Python plugins require a compatible Python 3 installation on the host system.
+- Plugin manifest permissions are informational; they are not enforced as an operating-system sandbox.
+
+## [0.1.2] — 2026-12-26
+
+- Removed placeholder demonstration plugins and kept Script Runner as the bundled example.
+- Moved Omni Hub to its own repository and removed its service code from this desktop repository.
+- Introduced the v3 interface theme package format and user theme management.
+- Added repository community files and initial Windows/Linux CI checks.

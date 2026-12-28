@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - "feat/**"
+      - "release/**"
   pull_request:
 
 concurrency:
@@ -60,6 +61,8 @@ jobs:
           node-version: "20"
           cache: npm
       - name: Install frontend dependencies
-        run: npm install
+        run: npm ci
       - name: Validate package.json
         run: node -e "const fs=require('fs'); const p=JSON.parse(fs.readFileSync('package.json','utf8')); if(!p.name||!p.version){throw new Error('package.json missing name/version')}; console.log('package.json OK')"
+      - name: Run frontend importer tests
+        run: node --test tests/frontend/*.test.js

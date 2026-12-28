@@ -1,22 +1,26 @@
-# Omni glossary
+# Glossary
 
-Plain-language definitions for terms used throughout Omni's code and documentation.
+| Term | Meaning in Omni |
+| --- | --- |
+| **Plugin** | A folder with a manifest and Python entrypoint that Omni can discover and run. |
+| **Manifest** | `manifest.json`, which names a plugin and describes its entrypoint, version, type, and optional UI schema. |
+| **Entrypoint** | The Python file launched by the process manager, commonly `main.py`. |
+| **Plugin type** | A manifest label such as `service`, `app`, `tool`, or `daemon`. It describes intent; all plugins use the same process manager. |
+| **Collection** | A directory grouping plugin folders. Nested directories become nested collections in the sidebar. |
+| **Plugin Hub** | The local in-app panel for importing, exporting, and organizing plugins. It is separate from the hosted Omni Hub registry. |
+| **Omni Hub** | The optional hosted registry in the separate [Omni-Hub repository](https://github.com/Fall1ar/Omni-Hub). |
+| **Worker** | A running plugin process that can accept requests. |
+| **IPC** | Inter-process communication between the Rust core and a plugin process. |
+| **JSON Lines** | A stream where every line contains one complete JSON message. Omni uses it over plugin stdin and stdout. |
+| **OmniBridge** | The Python SDK class that reads requests and writes responses, errors, readiness, and logs. |
+| **UI schema** | Optional service manifest data used to build a method selector and form fields in Omni. |
+| **Theme** | A complete interface package containing markup, CSS, and JavaScript. User themes use the `omni-theme` v3 JSON format. |
+| **Task Manager** | The desktop view for plugin status, process information, uptime, and start/stop/restart actions. |
 
-| Term | Definition | Used in |
-|---|---|---|
-| Plugin | A folder containing a manifest and Python code that Omni can discover, start, and manage. | [`plugins/README.md`](../plugins/README.md) |
-| Manifest | The `manifest.json` file that describes a plugin's name, version, type, entrypoint, permissions, and optional UI. | [`plugins/script_runner/manifest.json`](../plugins/script_runner/manifest.json) |
-| Entrypoint | The Python file Omni launches to start a plugin, usually `main.py`. | [`plugins/README.md`](../plugins/README.md) |
-| Bridge | The SDK class that reads requests from Omni and writes plugin responses back over standard input and output. | [`shared/omni_sdk/bridge.py`](../shared/omni_sdk/bridge.py) |
-| IPC | Inter-process communication: the channel the Rust core and a running plugin use to exchange messages. | [`shared/omni_sdk/bridge.py`](../shared/omni_sdk/bridge.py) |
-| JSON lines | A stream format where each line is one complete JSON message, allowing Omni and plugins to process messages one at a time. | [`shared/omni_sdk/bridge.py`](../shared/omni_sdk/bridge.py) |
-| Request and response | A request asks a plugin to run a method with parameters, and the matching response returns either a result or an error. | [`shared/omni_sdk/bridge.py`](../shared/omni_sdk/bridge.py) |
-| Plugin type | A manifest value such as `service`, `app`, `tool`, or `daemon` that describes how a plugin is intended to run and appear. | [`plugins/README.md`](../plugins/README.md) |
-| Collection | A named group of plugins used to organize entries in the desktop Plugin Hub or the remote registry. | [`app/models.py`](https://github.com/Fall1ar/Omni-Hub/blob/main/app/models.py) |
-| Plugin Hub | The desktop view for importing, exporting, grouping, and creating plugins; the same name is also used for the separate discovery service. | [`README.md`](../README.md) |
-| Task Manager | The desktop view that shows running plugin processes and lets a user start, stop, or restart them. | [`src/main.js`](../src/main.js) |
-| Theme | A complete interface "mod": markup, styles and behavior that fully replace the application's appearance without changing its functionality. Stored as a JSON package (format `omni-theme`, version 3). See [`docs/THEMES.md`](THEMES.md) and [`src/default/`](../src/default/). |
-| Permission | A capability declared by a plugin, such as reading files or downloading from the network. | [`plugins/script_runner/manifest.json`](../plugins/script_runner/manifest.json) |
-| UI schema | Optional manifest data that tells Omni which form fields to generate when a service plugin accepts user input. | No checked-in example; the shape is documented in [plugins/README.md](../plugins/README.md#service). |
-| Importer | The Hub command that reads local plugin manifests and stores their metadata and versions in the registry. | [`app/importer.py`](https://github.com/Fall1ar/Omni-Hub/blob/main/app/importer.py) |
-| Registry | The Hub database of plugins, versions, and collections exposed through the read-only HTTP API. | [`app/models.py`](https://github.com/Fall1ar/Omni-Hub/blob/main/app/models.py) |
+## Read next
+
+- [Plugin types and manifest fields](PLUGIN_TYPES.md)
+- [Create your first plugin](PLUGIN_GUIDE.md)
+- [JSON Lines protocol](PROTOCOL.md)
+- [Themes](THEMES.md)
+- [Architecture](ARCHITECTURE.md)

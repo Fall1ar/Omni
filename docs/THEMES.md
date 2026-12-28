@@ -51,12 +51,13 @@ A single JSON document used for both export and import:
 - `api.version` — `3`.
 - `api.dom` — `{ root, escapeHtml, escapeAttr, formatPluginName, getPluginIcon, formatUptimeCompact }`.
 - `api.plugins` — `{ all, running, byName, start, stop, restart, refresh, uptime }`.
+- `api.collections` — `{ list, create(name) }`. Collection names can include nested relative paths, such as `tools/examples`.
 - `api.worker` — `{ current, send(plugin, method, params) }`.
 - `api.tabs` — `{ current, switch(id), createContent(plugin) }`.
 - `api.hub` — `{ open }`.
 - `api.settings` — `{ open, close }`.
 - `api.toast` — `{ success, error, warning, info }`.
-- `api.on(event, handler)` / `api.off(event, handler)` — events: `"plugins"`, `"log"`, `"worker"`, `"tab"`.
+- `api.on(event, handler)` / `api.off(event, handler)` — events: `"plugins"`, `"log"`, `"worker"`, `"tab"`, and `"collection:create-request"`.
 
 ## Import / export / create
 

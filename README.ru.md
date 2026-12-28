@@ -1,157 +1,118 @@
-[![CI](https://github.com/Fall1ar/Omni/actions/workflows/ci.yml/badge.svg)](https://github.com/Fall1ar/Omni/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.1.2-blue.svg)](CHANGELOG.md)
-[![Node](https://img.shields.io/badge/node-%3E%3D18-green.svg)](https://nodejs.org)
-[![Python](https://img.shields.io/badge/python-%3E%3D3.10-blue.svg)](https://www.python.org)
+<div align="center">
+  <img src="docs/media/omni-banner.svg" alt="Omni — локальное рабочее пространство для плагинов" width="100%" />
 
-[English](README.md) | [Русский](README.ru.md)
+  <p><strong>Настольное приложение для локальных Python-плагинов.</strong><br />Находите, упорядочивайте и запускайте плагины в одном окне.</p>
 
-# Omni
+  <p>
+    <a href="https://github.com/Fall1ar/Omni/releases/tag/v0.2.1-beta"><img alt="Версия 0.2.1 beta" src="https://img.shields.io/badge/version-0.2.1--beta-f0b35c?style=flat-square" /></a>
+    <a href="https://github.com/Fall1ar/Omni/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Fall1ar/Omni/ci.yml?branch=main&style=flat-square&label=CI" /></a>
+    <a href="LICENSE"><img alt="Лицензия MIT" src="https://img.shields.io/badge/license-MIT-9296ff?style=flat-square" /></a>
+    <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24c8d8?style=flat-square" />
+    <img alt="Python 3.10+" src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square" />
+  </p>
 
-Omni — это локальный менеджер плагинов для настольных компьютеров на базе Tauri v2, Rust, vanilla HTML/CSS/JS и Python-плагинов-воркеров.
+  <p><a href="README.md">English</a> · <a href="README.ru.md">Русский</a></p>
+</div>
 
-Ядро приложения обнаруживает плагины в `plugins/`, запускает их как дочерние процессы Python, обменивается с ними сообщениями в формате JSON Lines через stdin/stdout и показывает их состояние в интерфейсе.
+## Omni в действии
 
-## Демо
+![Иллюстрированная анимация интерфейса Omni и раскрывающихся коллекций](docs/media/omni-demo.gif)
 
-![Omni demo](docs/media/omni-demo.gif)
+Omni — локальный менеджер плагинов для настольных компьютеров. Поиск и запуск плагинов происходят на вашем устройстве: ядро на Tauri 2 и Rust запускает Python-плагины как отдельные процессы и обменивается с ними сообщениями JSON Lines. Интерфейс написан на обычных HTML, CSS и JavaScript.
 
-## Что входит в проект
+## Возможности
 
-- Plugin Hub: импорт и экспорт, коллекции, представление установленных плагинов в стиле маркетплейса и экспорт шаблонов плагинов.
-- Task Manager: таблица процессов со статусом, PID, типом, временем работы, путём, поиском, сортировкой, запуском, завершением задач и перезапуском.
-- Темы: тема — это полноценный «мод» интерфейса: разметка, стили и поведение. Стандартная тема лежит в `src/default/`, импортированные — в папке `themes/`. Любой может создать тему из шаблона, отредактировать, экспортировать и импортировать в виде проверенного JSON-пакета. Функциональность приложения от темы не зависит. См. [`docs/THEMES.md`](docs/THEMES.md).
-- Плагин Script Runner: запускает один выбранный файл `.py` и сохраняет недавние файлы для повторного использования.
-- Python SDK: `shared/omni_sdk/bridge.py` предоставляет плагинам простой мост для запросов и ответов.
+- **Упорядочивание плагинов** во вложенном дереве коллекций. Plugin Hub импортирует и экспортирует папки плагинов.
+- **Запуск Python-воркеров** и просмотр состояния, версии, PID и времени работы в диспетчере задач.
+- **Отправка запросов** работающим сервисным плагинам через созданные по схеме формы или JSON-параметры.
+- **Script Runner** запускает выбранный Python-файл в отдельной вкладке.
+- **Настройка интерфейса:** шесть языков и импортируемые темы.
+- **Системный журнал** показывает события и сообщения плагинов.
 
-## Требования
+Тип плагина описывает его назначение, но не включает отдельный механизм выполнения. Подробности — в [справочнике типов плагинов](docs/PLUGIN_TYPES.md).
 
-- Windows
-- Node.js 18+
+## Скачать
+
+Пакеты **0.2.1 beta** будут доступны на [странице релиза GitHub](https://github.com/Fall1ar/Omni/releases/tag/v0.2.1-beta):
+
+| Платформа | Пакет |
+| --- | --- |
+| Windows x64 | Установщик MSI или NSIS |
+| macOS Apple Silicon и Intel x64 | DMG и архив app bundle |
+| Linux x64 | Debian-пакет, RPM и AppImage |
+
+Это бета-версия. Пакеты собираются GitHub Actions; работа приложения зависит также от Python и системных библиотек на компьютере. Пока пакеты не подписаны цифровой подписью и не нотариально заверены.
+
+## Сборка из исходников
+
+### Требования
+
+- Node.js 20 или новее и npm
 - Rust stable
-- Python 3.10+; команда `python3` должна быть доступна в PATH
+- Python 3.10 или новее: команда `python` на Windows и `python3` на macOS/Linux
+- Инструменты сборки и системные зависимости для вашей ОС
 
-## Установка
+Для Linux перед сборкой установите зависимости Tauri, WebKit и GTK:
 
-```powershell
-npm install
+```bash
+sudo apt-get install build-essential curl wget file libssl-dev libxdo-dev \
+  libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev
 ```
 
-## Запуск
+На macOS нужны Xcode Command Line Tools. На Windows — Visual Studio C++ Build Tools и WebView2 Runtime, если они ещё не установлены.
 
-```powershell
+### Запуск и сборка
+
+```bash
+git clone https://github.com/Fall1ar/Omni.git
+cd Omni
+npm ci
 npm run dev
 ```
 
-Запуск напрямую через Tauri:
+Сборка пакета для текущей операционной системы:
 
-```powershell
-npm run tauri -- dev
+```bash
+npm run build
 ```
 
-## Проверка
+Проверка Rust-ядра и его целей сборки:
 
-Из корневой папки проекта:
-
-```powershell
+```bash
 npm run check
 ```
 
-Или напрямую:
+## Создать плагин
 
-```powershell
-cargo check --manifest-path src-tauri\Cargo.toml
+Плагин — это папка с `manifest.json` и Python-файлом точки входа. Omni рекурсивно ищет плагины в `plugins/`; вложенные папки отображаются как коллекции.
+
+```text
+plugins/
+└── утилиты/
+    └── hello_omni/
+        ├── manifest.json
+        └── main.py
 ```
 
-Не запускайте обычный `cargo check` из корневой папки: файл `Cargo.toml` находится в `src-tauri/`.
-
-## Сборка
-
-```powershell
-npm run build
-```
+Начните с [руководства по первому плагину](docs/PLUGIN_GUIDE.md). В [справочнике типов](docs/PLUGIN_TYPES.md) описаны манифесты и поведение интерфейса, а [документация протокола JSON Lines](docs/PROTOCOL.md) — обмен данными с ядром.
 
 ## Структура проекта
 
 ```text
-Omni/
-  src/                    Frontend entry point and shared application core
-    themes/               Independent Classic, Workbench, and Studio layouts
-  src-tauri/              Rust/Tauri core
-  plugins/                Local plugins
-  shared/omni_sdk/        Python SDK for plugins
+src/                 Точка входа фронтенда и общее ядро
+src/default/         Встроенная тема интерфейса Omni
+src-tauri/           Rust-менеджер процессов и команды Tauri
+plugins/             Встроенные и установленные Python-плагины
+shared/omni_sdk/     Python-мост для плагинов
+docs/                Архитектура и руководства
 ```
 
-## Omni Hub (сервис)
+Устройство приложения описано в [обзоре архитектуры](docs/ARCHITECTURE.md). Omni Hub — отдельный проект и не требуется для запуска настольного приложения.
 
-Omni Hub — это отдельный HTTP-реестр только для чтения, предназначенный для поиска плагинов и их версий для Omni.
-Он дополняет настольное приложение и не меняет локальный менеджер плагинов.
-Сервис использует FastAPI, SQLAlchemy 2.0, Alembic и PostgreSQL; для локальной разработки можно использовать SQLite.
-Он живёт в отдельном репозитории [Fall1ar/Omni-Hub](https://github.com/Fall1ar/Omni-Hub).
-Клонируйте его и выполните `pip install -e ".[dev]"`, `alembic upgrade head`, `uvicorn app.main:app --reload`.
+## Участие в проекте
 
-Hub поддерживает Model Context Protocol поверх Streamable HTTP по адресу `/mcp`, поэтому любой MCP-клиент может искать записи реестра и читать карточки плагинов:
+Открыты сообщения об ошибках и небольшие pull request. Перед началом прочитайте [CONTRIBUTING.md](CONTRIBUTING.md), а по вопросам безопасности — [SECURITY.md](SECURITY.md).
 
-```bash
-claude mcp add --transport http omni-hub https://<домен-хаба>/mcp
-```
+## Лицензия
 
-## Структура плагина
-
-Каждый плагин — это папка с файлом `manifest.json` и точкой входа на Python:
-
-```text
-plugins/my_plugin/
-  manifest.json
-  main.py
-```
-
-Минимальный манифест:
-
-```json
-{
-  "name": "my_plugin",
-  "display_name": "My Plugin",
-  "version": "0.1.0",
-  "description": "Short plugin description",
-  "type": "service",
-  "entrypoint": "main.py"
-}
-```
-
-Минимальный плагин на Python:
-
-```python
-from omni_sdk import OmniBridge
-
-
-class Plugin(OmniBridge):
-    def on_request(self, method, params):
-        if method == "ping":
-            return {"message": "pong"}
-        raise ValueError(f"Unknown method: {method}")
-
-
-if __name__ == "__main__":
-    Plugin().run()
-```
-
-## Примечания о среде выполнения
-
-- Сгенерированные папки, например `node_modules/`, `src-tauri/target/`, `__pycache__/`, папки `downloads/` плагинов и папки `data/` плагинов, игнорируются Git.
-- Код плагинов следует хранить внутри папок плагинов. Ядро Rust запускает и останавливает их, отслеживает состояние, импортирует и экспортирует плагины, а также маршрутизирует сообщения.
-- Plugin Hub может создать архив-шаблон плагина в папке Downloads.
-
-## Участие в разработке
-
-Omni открыт для тех, кто впервые вносит вклад в проект. В репозитории собраны небольшие реальные задачи, с которыми может справиться любой желающий,
-даже если он ещё ни разу не открывал pull request.
-
-- [Задачи для новых участников](docs/JUNIOR_TASKS.md) — 23 задачи: от глоссария до нового API-эндпоинта.
-- [Руководство по участию в проекте](CONTRIBUTING.md) — полный процесс: локальная настройка, ветка, pull request и ревью.
-- [Глоссарий проекта](docs/GLOSSARY.md) — простые определения терминов Omni.
-- [Issue «Начните здесь»](https://github.com/Fall1ar/Omni/issues/2) — если вы не знаете, какую задачу выбрать.
-
-Задачи удобно искать по меткам: `good first issue`, `junior`, `difficulty: easy|medium|hard` и `area: docs|hub|core|frontend`.
-
-Issues, комментарии и описания pull request можно писать на русском, казахском или английском — ответ придёт на том же языке.
+Omni распространяется по [лицензии MIT](LICENSE).
