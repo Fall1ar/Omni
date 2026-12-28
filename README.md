@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/media/omni-banner.svg" alt="Omni — a local desktop plugin workspace" width="100%" />
 
-  <p><strong>A focused desktop workspace for Python plugins.</strong><br />Discover, organize, run, and inspect local workers from one native window.</p>
+  <p><strong>A focused desktop workspace for plugins.</strong><br />Discover, organize, run, and inspect local workers from one native window.</p>
 
   <p>
     <a href="https://github.com/Fall1ar/Omni/releases/tag/v0.2.1-beta"><img alt="Version 0.2.1 beta" src="https://img.shields.io/badge/version-0.2.1--beta-f0b35c?style=flat-square" /></a>
@@ -18,14 +18,14 @@
 
 ![Illustrated animation of Omni's plugin workspace and expandable collections](docs/media/omni-demo.gif)
 
-Omni is a local desktop plugin manager. It keeps plugin discovery and execution on your computer: a Tauri 2 and Rust core launches Python plugins as child processes and exchanges JSON Lines messages with them. The interface is built with vanilla HTML, CSS, and JavaScript.
+Omni is a local desktop plugin manager. Plugin discovery and execution stay on your computer: the Tauri 2 and Rust core launches plugin workers as child processes. The current plugin runtime uses Python and JSON Lines. The interface is built with vanilla HTML, CSS, and JavaScript.
 
 ## What you can do
 
 - **Organize plugins** in a sidebar tree with nested collections. Import and export plugin folders through Plugin Hub.
 - **Run Python workers** and track their state, version, process ID, and uptime in Task Manager.
 - **Send requests** to running service plugins through generated forms or JSON parameters.
-- **Use Script Runner** to choose and run a local Python file from its own tab.
+- **Use Script Runner**, a separate default plugin shipped alongside the desktop app, to choose and run a local Python file from its own tab. It is managed as a plugin, not as part of Omni's built-in interface.
 - **Customize the interface** with six UI languages and importable themes.
 - **Inspect activity** in a structured system log.
 
@@ -102,7 +102,7 @@ Start with the [first plugin walkthrough](docs/PLUGIN_GUIDE.md). The [plugin typ
 src/                 Frontend entry point and shared core
 src/default/         Built-in Omni interface theme
 src-tauri/           Rust process manager and Tauri commands
-plugins/             Built-in and user-installed Python plugins
+plugins/             Default and user-installed plugins
 shared/omni_sdk/     Python bridge used by plugins
 docs/                Architecture, plugin, protocol, and theme guides
 ```
