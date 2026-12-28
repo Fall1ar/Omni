@@ -72,6 +72,21 @@ jobs:
             fi
           done
           exit 1
+      - name: Verify AppImage does not bundle host Wayland client
+        shell: bash
+        run: |
+          appimage="$(find src-tauri/target/release/bundle/appimage -maxdepth 1 -type f -name '*.AppImage' -print -quit)"
+          test -n "$appimage"
+          extract_dir="$(mktemp -d)"
+          trap 'rm -rf "$extract_dir"' EXIT
+          (
+            cd "$extract_dir"
+            "$GITHUB_WORKSPACE/$appimage" --appimage-extract >/dev/null
+          )
+          if find "$extract_dir/squashfs-root/usr/lib" -maxdepth 1 -name 'libwayland-client.so*' -print -quit | grep -q .; then
+            echo "AppImage bundles libwayland-client.so, which can break WebKitGTK EGL rendering on host Mesa."
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: omni-linux-x64
