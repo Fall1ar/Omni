@@ -1,9 +1,7 @@
-const layoutNames = ["classic", "workbench", "studio"];
-const layoutRoot = document.getElementById("theme-layouts");
 const overlayRoot = document.getElementById("theme-overlays");
 
 async function loadMarkup(path, root) {
-    const response = await fetch(path);
+    const response = await fetch(path, { cache: "no-store" });
     if (!response.ok) {
         throw new Error(`Не удалось загрузить ${path}: HTTP ${response.status}`);
     }
@@ -14,10 +12,7 @@ async function loadMarkup(path, root) {
 }
 
 try {
-    await Promise.all([
-        ...layoutNames.map(name => loadMarkup(`themes/${name}/layout.html`, layoutRoot)),
-        loadMarkup("themes/shared/overlays.html", overlayRoot)
-    ]);
+    await loadMarkup("core/overlays.html", overlayRoot);
     await import("./main.js");
 } catch (error) {
     document.body.textContent = `Не удалось загрузить интерфейс Omni: ${error.message || error}`;

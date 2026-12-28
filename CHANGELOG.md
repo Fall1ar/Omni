@@ -1,15 +1,35 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+Notable user-facing changes are listed here. Version numbers follow Semantic Versioning; `-beta` marks a prerelease.
 
-## [Unreleased]
-- Preparation for v0.1.2 release
-- Added branding to Tauri config
-- Updated npm package metadata
-- Enhanced CI with frontend linting and concurrency control
-- Added standard community files (CODE_OF_CONDUCT, SECURITY, FUNDING)
-- Moved the Omni Hub service to a separate repository (Fall1ar/Omni-Hub); removed the hub directory, root Dockerfile, site landing page, and Neon config from this repository
-- Removed @neon/config and @neon/env dependencies from package.json and regenerated package-lock.json
-- Removed the hub test job from CI (the hub now has its own CI in its repository)
-- Moved "PLUGIN README.md" to plugins/README.md
-- Updated README.md, README.ru.md, CONTRIBUTING.md, and docs to reference the new hub repository instead of local hub paths
+## [0.2.1-beta] — 2026-12-28
+
+### Added
+
+- A redesigned desktop workspace with a plugin sidebar, task manager, system log, and in-app Plugin Hub.
+- Expandable nested collections in the plugin sidebar, including empty folders and subfolder creation.
+- Recursive plugin discovery and nested collection selection during import.
+- Settings for English, Russian, Spanish, Simplified Chinese, Japanese, and German.
+- A compact build version and release-channel indicator in the sidebar.
+- A cross-platform release workflow for Windows, Linux, and macOS bundles.
+
+### Improved
+
+- Theme settings now return to the parent Settings window and close from the blurred backdrop.
+- Script Runner, Plugin Hub, task manager, command forms, and system log received clearer empty, loading, and interaction states.
+- Plugin processes launch through `python` on Windows and `python3` on macOS/Linux.
+- Bundled resources now preserve `plugins/` and `shared/` directories for installed builds.
+- Updated project documentation, contributor instructions, and release notes.
+
+### Beta notes
+
+- Desktop bundles are not code-signed or notarized.
+- Python plugins require a compatible Python 3 installation on the host system.
+- Plugin manifest permissions are informational; they are not enforced as an operating-system sandbox.
+
+## [0.1.2] — 2026-12-26
+
+- Removed placeholder demonstration plugins and kept Script Runner as the bundled example.
+- Moved Omni Hub to its own repository and removed its service code from this desktop repository.
+- Introduced the v3 interface theme package format and user theme management.
+- Added repository community files and initial Windows/Linux CI checks.

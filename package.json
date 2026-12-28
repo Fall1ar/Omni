@@ -1,7 +1,7 @@
 {
   "name": "omni",
   "private": true,
-  "version": "0.1.2",
+  "version": "0.2.1-beta",
   "description": "A local desktop plugin manager built with Tauri v2, Rust, vanilla HTML/CSS/JS, and Python worker plugins.",
   "type": "module",
   "author": "Fall1ar",

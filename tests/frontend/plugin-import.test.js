@@ -176,17 +176,16 @@ test("permission confirmation resolves true only when Import plugin is selected"
     assert.equal(await confirmation, true);
 });
 
-test("classic, workbench, and studio route to the shared Plugin Hub", async () => {
+test("theme v3: core exposes the theme API and the default theme routes to the Plugin Hub", async () => {
     const read = path => readFile(new URL(path, import.meta.url), "utf8");
-    const [main, workbench, studio] = await Promise.all([
+    const [main, themeJs] = await Promise.all([
         read("../../src/main.js"),
-        read("../../src/themes/workbench/layout.js"),
-        read("../../src/themes/studio/layout.js")
+        read("../../src/default/theme.js")
     ]);
 
-    assert.match(main, /btnPluginHub\.addEventListener\("click", openPluginHub\)/);
-    assert.match(main, /bindWorkbenchActions\(\{ switchTab, openPluginHub, openThemeSettings \}\)/);
-    assert.match(main, /bindStudioActions\(\{[\s\S]*?openPluginHub,/);
-    assert.match(workbench, /if \(tab === "catalog"\) openPluginHub\(\)/);
-    assert.match(studio, /if \(tab === "catalog"\) openPluginHub\(\)/);
+    assert.match(main, /hub: \{ open: openPluginHub \}/);
+    assert.match(main, /function openPluginHub/);
+    assert.match(themeJs, /api\.hub\.open\(\)/);
+    assert.match(themeJs, /api\.plugins\.refresh\(\)/);
+    assert.match(themeJs, /api\.settings\.open\(\)/);
 });

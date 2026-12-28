@@ -1,23 +1,10 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Omni",
-  "version": "0.1.2",
+  "version": "0.2.1-beta",
   "identifier": "com.fall1ar.omni",
   "build": {
     "frontendDist": "../src"
-  },
-  "app": {
-    "withGlobalTauri": true,
-    "windows": [
-      {
-        "title": "Omni",
-        "width": 800,
-        "height": 600
-      }
-    ],
-    "security": {
-      "csp": null
-    }
   },
   "bundle": {
     "active": true,
@@ -28,6 +15,30 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "windows": {
+      "wix": {
+        "version": "0.2.1.1"
+      }
+    },
+    "resources": {
+      "../plugins/": "plugins/",
+      "../shared/": "shared/"
+    }
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "Omni",
+        "width": 1120,
+        "height": 760,
+        "minWidth": 920,
+        "minHeight": 640
+      }
+    ],
+    "security": {
+      "csp": null
+    }
   }
 }

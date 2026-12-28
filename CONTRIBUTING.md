@@ -1,134 +1,87 @@
 # Contributing to Omni
 
-Omni is a local desktop plugin manager: a Tauri v2 core in Rust, a vanilla HTML/CSS/JS interface, and
-plugins written in Python. The project is open to **first-time contributors**, and every task in the
-issue tracker was written so that it can be finished in a reasonable amount of time.
+Thanks for taking the time to improve Omni. This repository contains the Tauri desktop application, its built-in interface, the Python SDK, and the bundled Script Runner plugin. The separately hosted Omni Hub has its own repository and contribution process.
 
-You do not need a diploma, a job, or a lot of experience. You need a computer, an hour or two, and the
-willingness to ask when something is unclear.
+Issues and pull requests can be written in English, Russian, or Kazakh. Keep code, identifiers, and commit messages in English so the project remains searchable and consistent.
 
-**You can write everything in Russian or Kazakh.** The code, the file names and the identifiers stay in
-English, as usual, but issues, comments and pull request descriptions can be in any language you are
-comfortable with - I will answer in the same language.
+## Before you start
 
-## 1. Find a task
+For a substantial change, open or find an issue first and describe the outcome you want to deliver. For a small documentation correction, a pull request is fine. Check existing issues and pull requests to avoid duplicating work.
 
-The list of ready tasks lives in **[docs/JUNIOR_TASKS.md](docs/JUNIOR_TASKS.md)**, and the same tasks are
-issues in this repository. The labels do the sorting:
+Keep each pull request focused. Do not include generated build output, local plugin data, credentials, or unrelated formatting changes.
 
-| Label | What it means |
-|---|---|
-| `good first issue` | Perfect for your very first pull request |
-| `junior` | A good step for a junior developer or a student |
-| `difficulty: easy` | Roughly 30-60 minutes |
-| `difficulty: medium` | A few hours, some code reading |
-| `difficulty: hard` | Big or tricky, better done together with someone |
-| `area: docs` | Documentation only |
-| `area: hub` | The Omni Hub service (FastAPI, SQLAlchemy, Alembic, Docker) |
-| `area: core` | The Rust / Tauri core |
-| `area: frontend` | The user interface |
+## Development setup
 
-If you have never opened a pull request, start with something marked `good first issue` - for example the
-glossary, the Russian README, or the architecture diagram. They need no build and no code at all.
+### Requirements
 
-When you have chosen a task:
+- Node.js 20 or newer and npm
+- Rust stable
+- Python 3.10 or newer (`python` on Windows; `python3` on macOS and Linux)
+- Tauri's platform build prerequisites when running or packaging the desktop app
 
-1. Comment on the issue: "I would like to work on this". Say which language you prefer.
-2. Wait for a reply. I usually confirm within a day. If somebody else already took it, you will get a new
-   suggestion - that is fine, there are plenty of tasks.
-3. Fork the repository, create a branch, and make the change.
+Clone the repository and install the locked frontend dependencies:
 
-## 2. Set up the project locally
-
-Requirements: **Windows**, **Node.js 18+**, **Rust stable**, **Python 3.10+** available as `python` in PATH.
-
-```powershell
+```bash
 git clone https://github.com/Fall1ar/Omni.git
 cd Omni
-npm install
+npm ci
+```
+
+Run the desktop application:
+
+```bash
 npm run dev
 ```
 
-Useful commands, all from the project root:
+## Checks
 
-| Command | What it does |
-|---|---|
-| `npm run dev` | Start the desktop app in development mode |
-| `npm run check` | Type-check the Rust core |
-| `cargo check --manifest-path src-tauri/Cargo.toml` | The same thing, without the npm wrapper |
-| `npm run build` | Build the production bundle |
+Run the Rust check from the project root:
 
-Do not run plain `cargo check` from the root folder: the `Cargo.toml` lives inside `src-tauri/`.
+```bash
+npm run check
+```
 
-### The Omni Hub (optional)
+Run the frontend importer tests with Node's built-in test runner:
 
-The hub is a separate read-only HTTP service for discovering plugins. You only need it for tasks with the
-`area: hub` label — the Hub now lives in its own repository,
-[Fall1ar/Omni-Hub](https://github.com/Fall1ar/Omni-Hub). For local setup, deployment, and the plugin importer,
-see its README and [DEPLOY.md](https://github.com/Fall1ar/Omni-Hub/blob/main/DEPLOY.md).
+```bash
+node --test tests/frontend/*.test.js
+```
 
+Build the desktop package for the current operating system:
 
-## 3. Make the change
+```bash
+npm run build
+```
 
-- Work on a branch named after the task, for example `docs/glossary` or `area: hub`.
-- One task = one pull request. Small pull requests are easier to review than big ones.
-- Keep the style of the file you are editing. The Rust core, the Python service and the frontend each
-  have their own conventions.
-- Do not reformat files you did not change. It makes the review harder for everyone.
-- If you need a new dependency, say so in the pull request description before adding it.
+When a change affects plugin discovery or lifecycle, also check a root-level plugin and a plugin nested in one or more collection folders. When changing the interface, verify keyboard focus, narrow window sizes, and empty/error states.
 
-Write comments that explain **why**, not **what**. The code already says what it does.
+## Where changes belong
 
-## 4. Open the pull request
+| Area | Main files |
+| --- | --- |
+| Tauri commands and process lifecycle | `src-tauri/src/` |
+| Shared frontend behavior | `src/main.js`, `src/theme-engine.js`, `src/plugin-import.js` |
+| Built-in interface theme | `src/default/layout.html`, `src/default/theme.css`, `src/default/theme.js`, `src/default/manifest.json` |
+| Python plugin bridge | `shared/omni_sdk/` |
+| Bundled Script Runner | `plugins/script_runner/` |
+| User and contributor documentation | `README.md`, `README.ru.md`, `docs/`, and repository guidance files |
 
-The CI runs automatically: the Rust check, the hub tests (ruff, mypy, pytest with coverage), the Alembic
-migrations, the plugin import check and the Docker build. If something is red, open the failing step and
-read the log - the error message usually points at the exact line.
+Themes are interface packages, not plugin packages. Preserve the core/theme API contract when changing the built-in theme. Plugin type labels do not automatically add a new runtime behavior; see [Plugin types](docs/PLUGIN_TYPES.md).
 
-Fill in the pull request template:
+## Pull request checklist
 
-- **Summary** - what changed, in one or two sentences.
-- **Changes** - the concrete list.
-- **Testing** - how you checked it (`npm run check`, `pytest`, screenshots).
-- **Checklist** - tick the boxes.
-- **Related issues** - write `Closes #123` so GitHub links and closes the issue.
+- [ ] The change has one clear purpose and the description explains its user impact.
+- [ ] Relevant checks pass, or the pull request explains what could not be run.
+- [ ] Documentation and release notes are updated when behavior or setup changes.
+- [ ] No credentials, personal data, generated bundles, or local runtime data are included.
+- [ ] Screenshots or a short recording are attached for visible interface changes when practical.
 
-If the work is not finished, open the pull request anyway and say what is missing. A half-finished pull
-request with a clear description is genuinely useful - it shows the direction and invites help.
+Open the pull request against `main`. Do not merge your own change unless a maintainer has asked you to do so. CI checks and tests the Rust core on Windows and Linux, then runs the frontend importer tests. Release builds package Windows x64, Linux x64, and both Apple Silicon and Intel macOS targets.
 
-## 5. What happens next
+## Reporting bugs and security issues
 
-- I review every pull request and reply with concrete feedback, usually within a day or two.
-- If something is unclear or needs a change, I will write exactly what to change. That is normal, not a
-  rejection.
-- Small fixes are pushed back to your branch if you prefer, or I can make them myself - say what you
-  prefer.
-- When the CI is green and the task is done, I merge the pull request. The issue closes automatically
-  because of the `Closes` line.
-
-## 6. Rules of the road
-
-- **One task per pull request.** It is fine to make several small pull requests.
-- **Ask before you start** on anything with the `area: core` or `area: frontend` label, so two people do
-  not write the same thing.
-- **Do not touch the Rust core** unless the task is about the Rust core. It is the part of the project
-  that is hardest to review.
-- **Tests must pass.** If your change needs a test, add it. If it does not, say why in the description.
-- **No secrets, no API keys, no personal data** in the repository. Use environment variables.
-- Be decent to other contributors. Assume good intentions, review the code and not the person.
-
-## 7. Reporting a bug
-
-Open an issue with the **Bug report** template. A short description of what you did, what you expected and
-what happened is enough. If you can include the console output, that saves a round trip.
-
-## 8. Where to ask
-
-- Not sure which task fits you? Use the **Start here** issue: <https://github.com/Fall1ar/Omni/issues/2>.
-- Any other question: comment on the issue you are working on.
-- You can write in Russian, Kazakh or English - whichever is easier for you.
+Use the repository's issue templates for ordinary bugs and feature requests. Do not publish exploit details or credentials in an issue. See [SECURITY.md](SECURITY.md) for security reports.
 
 ## License
 
-Omni is released under the MIT License. By contributing you agree that your contribution is published under
-the same license.
+By submitting a contribution, you agree that it may be distributed under the project's [MIT License](LICENSE).

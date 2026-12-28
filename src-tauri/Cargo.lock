@@ -2261,7 +2261,7 @@ dependencies = [
 
 [[package]]
 name = "omni"
-version = "0.1.2"
+version = "0.2.1-beta"
 dependencies = [
  "serde",
  "serde_json",

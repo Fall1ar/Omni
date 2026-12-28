@@ -22,6 +22,8 @@ dist-ssr
 .idea
 .DS_Store
 *.suo
+# Database files
+*.db
 *.ntvs*
 *.njsproj
 *.sln

@@ -1,26 +1,28 @@
-# Security
+# Security policy
 
-## Principle of Least Privilege
+## Scope
 
-- Only install and run required packages.
-- Keep the environment clean; no unnecessary tools.
+Omni is a desktop application that discovers Python plugins under `plugins/`, starts them as child processes, and loads user-selected interface themes. The application does not provide an operating-system sandbox for plugin or theme code.
 
-## Dependencies
+## Plugin trust
 
-- Rust core (`src-tauri`) is compiled for desktop (Tauri).
-- Frontend uses Node 20, Python worker via `hub[dev]`.
-- No secrets in repo; use `.env` locally only.
+- Importing a plugin copies its files into the local plugin directory. Inspect third-party source before importing or starting it.
+- Manifest `permissions` are shown during import as a declaration of intended capabilities. Omni does not enforce them. A running plugin can access the files, network, and processes available to the current operating-system user.
+- Script Runner executes the Python file selected by the user. Run only scripts you trust.
+- Python dependencies and interpreters are managed by the user; Omni does not install or isolate them.
 
-## Data Handling
+## Theme trust
 
-- PostgreSQL database `omni_hub` on Render/Neon.
-- Plugin manifests stored in Hub downloads (manifest.json only).
+Imported themes include JavaScript that runs inside the desktop application's webview. Import only theme packages from sources you trust. Theme validation checks the package structure; it does not certify that the code is safe.
 
-## Vulnerability Scanning
+## Releases and build provenance
 
-- CI runs `cargo check`, `mypy`, `ruff`.
-- Docker image built with `docker build -t omni-hub ./hub`.
+Release installers are built by GitHub Actions from tagged source. The beta packages are not code-signed or notarized. Verify that downloads come from the official [Omni GitHub releases](https://github.com/Fall1ar/Omni/releases) page.
 
-## Reporting
+## Reporting a vulnerability
 
-Report security issues to maintainers at the project email or issue tracker.
+Please do not post exploit details, credentials, or private data in public issues. Use GitHub's private vulnerability reporting for this repository when available. Otherwise contact the maintainer through the contact details on the [Fall1ar GitHub profile](https://github.com/Fall1ar) and include affected version, platform, reproduction steps, and impact.
+
+## Security checks
+
+CI runs Rust checks and tests on Windows and Linux, plus frontend importer tests. These checks are not a security audit and do not verify the behavior of third-party plugins or themes.

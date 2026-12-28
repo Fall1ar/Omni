@@ -47,7 +47,21 @@ fn default_idle_timeout() -> u64 {
 }
 
 fn default_plugin_type() -> String {
-    "worker".to_string()
+    "service".to_string()
+}
+
+fn collection_relative_path(name: &str) -> Result<PathBuf, String> {
+    if name.trim().is_empty() || name.starts_with(['/', '\\']) || name.contains(':') {
+        return Err("Invalid collection path".to_string());
+    }
+    let mut relative = PathBuf::new();
+    for segment in name.split(['/', '\\']) {
+        if segment.is_empty() || segment == "." || segment == ".." || segment.chars().any(char::is_control) {
+            return Err("Invalid collection path".to_string());
+        }
+        relative.push(segment);
+    }
+    Ok(relative)
 }
 
 fn read_plugin_manifest(source: String) -> Result<(PathBuf, PluginManifest), String> {
@@ -166,60 +180,32 @@ impl PluginManager {
         self.plugin_paths.clear();
         // Не трогаем states/handles тех, кто уже запущен
 
-        let entries = std::fs::read_dir(&self.plugins_dir)
-            .map_err(|e| format!("Cannot read plugins dir: {e}"))?;
-
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if !path.is_dir() {
-                continue;
-            }
-
-            let manifest_path = path.join("manifest.json");
-            if !manifest_path.exists() {
-                continue;
-            }
-
-            let content = std::fs::read_to_string(&manifest_path)
-                .map_err(|e| format!("Cannot read {}: {e}", manifest_path.display()))?;
-
-            let manifest: PluginManifest = serde_json::from_str(&content)
-                .map_err(|e| format!("Invalid manifest {}: {e}", manifest_path.display()))?;
-
-            let name = manifest.name.clone();
-            self.plugin_paths.insert(name.clone(), path.clone());
-            self.manifests.insert(name.clone(), manifest);
-
-            // Если плагин не в handles (не запущен), ставим Discovered
-            if !self.handles.contains_key(&name) {
-                self.states.insert(name, PluginState::Discovered);
-            }
-        }
-
-        // One nesting level represents a user collection: plugins/<collection>/<plugin>/.
-        for collection in std::fs::read_dir(&self.plugins_dir).into_iter().flatten().flatten() {
-            let collection_path = collection.path();
-            if !collection_path.is_dir() || collection_path.join("manifest.json").exists() {
-                continue;
-            }
-            for entry in std::fs::read_dir(&collection_path).into_iter().flatten().flatten() {
+        let mut pending = vec![self.plugins_dir.clone()];
+        while let Some(directory) = pending.pop() {
+            let entries = std::fs::read_dir(&directory)
+                .map_err(|e| format!("Cannot read plugins directory {}: {e}", directory.display()))?;
+            for entry in entries {
+                let entry = entry.map_err(|e| e.to_string())?;
                 let path = entry.path();
+                if !path.is_dir() { continue; }
+
                 let manifest_path = path.join("manifest.json");
-                if !path.is_dir() || !manifest_path.exists() {
-                    continue;
-                }
-                let content = std::fs::read_to_string(&manifest_path)
-                    .map_err(|e| format!("Cannot read {}: {e}", manifest_path.display()))?;
-                let manifest: PluginManifest = serde_json::from_str(&content)
-                    .map_err(|e| format!("Invalid manifest {}: {e}", manifest_path.display()))?;
-                let name = manifest.name.clone();
-                if self.manifests.contains_key(&name) {
-                    return Err(format!("Duplicate plugin name '{name}'"));
-                }
-                self.plugin_paths.insert(name.clone(), path);
-                self.manifests.insert(name.clone(), manifest);
-                if !self.handles.contains_key(&name) {
-                    self.states.insert(name, PluginState::Discovered);
+                if manifest_path.is_file() {
+                    let content = std::fs::read_to_string(&manifest_path)
+                        .map_err(|e| format!("Cannot read {}: {e}", manifest_path.display()))?;
+                    let manifest: PluginManifest = serde_json::from_str(&content)
+                        .map_err(|e| format!("Invalid manifest {}: {e}", manifest_path.display()))?;
+                    let name = manifest.name.clone();
+                    if self.manifests.contains_key(&name) {
+                        return Err(format!("Duplicate plugin name '{name}'"));
+                    }
+                    self.plugin_paths.insert(name.clone(), path);
+                    self.manifests.insert(name.clone(), manifest);
+                    if !self.handles.contains_key(&name) {
+                        self.states.insert(name, PluginState::Discovered);
+                    }
+                } else {
+                    pending.push(path);
                 }
             }
         }
@@ -296,7 +282,11 @@ impl PluginManager {
         }
 
         // Запускаем Python-процесс (-u + UTF-8 env — критично для IPC на Windows)
-        let mut command = Command::new("python");
+        #[cfg(windows)]
+        let python_command = "python";
+        #[cfg(not(windows))]
+        let python_command = "python3";
+        let mut command = Command::new(python_command);
         command
             .arg("-u")
             .arg(&entrypoint)
@@ -531,8 +521,25 @@ impl PluginManager {
 
     pub async fn kill(&mut self, name: &str) -> Result<(), String> {
         if let Some(mut handle) = self.handles.remove(name) {
-            // Пробуем мягко завершить, затем kill
-            let _ = handle.child.kill().await;
+            // Мягкое завершение: закрываем stdin (плагин видит EOF и может остановиться сам),
+            // коротко ждём, затем kill.
+            if let Some(mut stdin) = handle.child.stdin.take() {
+                let _ = stdin.shutdown().await;
+            }
+
+            // Даём процессу до 2 секунд на самостоятельный выход.
+            let graceful = tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                handle.child.wait(),
+            )
+            .await;
+
+            if graceful.is_err() {
+                // Не завершился сам — убиваем.
+                let _ = handle.child.kill().await;
+            }
+
+            let _ = handle.child.wait().await;
             handle._reader_handle.abort();
             handle._stderr_handle.abort();
             self.states.insert(name.to_string(), PluginState::Dead);
@@ -544,11 +551,16 @@ impl PluginManager {
 
     pub fn collections(&self) -> Result<Vec<String>, String> {
         let mut names = Vec::new();
-        for entry in std::fs::read_dir(&self.plugins_dir).map_err(|e| e.to_string())? {
-            let entry = entry.map_err(|e| e.to_string())?;
-            let path = entry.path();
-            if path.is_dir() && !path.join("manifest.json").exists() {
-                names.push(entry.file_name().to_string_lossy().to_string());
+        let mut pending = vec![(self.plugins_dir.clone(), String::new())];
+        while let Some((directory, parent)) = pending.pop() {
+            for entry in std::fs::read_dir(&directory).map_err(|e| e.to_string())? {
+                let entry = entry.map_err(|e| e.to_string())?;
+                let path = entry.path();
+                if !path.is_dir() || path.join("manifest.json").is_file() { continue; }
+                let segment = entry.file_name().to_string_lossy().to_string();
+                let relative = if parent.is_empty() { segment } else { format!("{parent}/{segment}") };
+                names.push(relative.clone());
+                pending.push((path, relative));
             }
         }
         names.sort();
@@ -556,10 +568,8 @@ impl PluginManager {
     }
 
     pub fn create_collection(&self, name: &str) -> Result<(), String> {
-        if name.is_empty() || name.contains(['/', '\\']) || name == "." || name == ".." {
-            return Err("Invalid collection name".to_string());
-        }
-        std::fs::create_dir_all(self.plugins_dir.join(name)).map_err(|e| e.to_string())
+        let relative = collection_relative_path(name)?;
+        std::fs::create_dir_all(self.plugins_dir.join(relative)).map_err(|e| e.to_string())
     }
 
     pub fn preview_plugin_manifest(&self, source: &str) -> Result<PluginManifest, String> {
@@ -569,8 +579,10 @@ impl PluginManager {
 
     pub fn import_plugin(&self, source: String, collection: Option<String>) -> Result<(), String> {
         let (source, manifest) = read_plugin_manifest(source)?;
-        let base = match collection { Some(name) => self.plugins_dir.join(name), None => self.plugins_dir.clone() };
-        if !base.starts_with(&self.plugins_dir) { return Err("Invalid collection".to_string()); }
+        let base = match collection {
+            Some(name) => self.plugins_dir.join(collection_relative_path(&name)?),
+            None => self.plugins_dir.clone(),
+        };
         std::fs::create_dir_all(&base).map_err(|e| e.to_string())?;
         let destination = base.join(&manifest.name);
         if destination.exists() { return Err(format!("Plugin '{}' already exists", manifest.name)); }
@@ -736,5 +748,45 @@ mod tests {
         );
 
         let _ = std::fs::remove_dir_all(&base_dir);
+    }
+
+    #[test]
+    fn recursively_discovers_plugins_and_nested_collections() {
+        let root = std::env::temp_dir().join(format!("omni_collections_{}", uuid::Uuid::new_v4()));
+        let mut manager = test_manager(&root);
+        manager
+            .create_collection("tools/examples")
+            .expect("create nested collection");
+        write_manifest(
+            &root.join("plugins/root_plugin"),
+            "root_plugin",
+            r#"{"name":"root_plugin","version":"0.1.0","entrypoint":"main.py"}"#,
+        );
+        write_manifest(
+            &root.join("plugins/tools/examples/nested_plugin"),
+            "nested_plugin",
+            r#"{"name":"nested_plugin","version":"0.1.0","entrypoint":"main.py"}"#,
+        );
+
+        let discovered = manager.discover().expect("recursively discover plugins");
+        let names = discovered.iter().map(|plugin| plugin.name.as_str()).collect::<Vec<_>>();
+        assert!(names.contains(&"root_plugin"));
+        assert!(names.contains(&"nested_plugin"));
+        assert_eq!(
+            manager.collections().expect("list nested collections"),
+            vec!["tools", "tools/examples"]
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn collection_paths_reject_parent_traversal() {
+        assert!(collection_relative_path("").is_err());
+        assert!(collection_relative_path("tools/../outside").is_err());
+        assert!(collection_relative_path("/outside").is_err());
+        assert_eq!(
+            collection_relative_path("tools/examples").expect("safe nested path"),
+            PathBuf::from("tools").join("examples")
+        );
     }
 }

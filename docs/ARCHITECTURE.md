@@ -1,69 +1,62 @@
 # Architecture
 
-Omni is a local desktop application. The local plugin request path stays between the frontend, the Tauri/Rust core, and PluginManager-spawned Python child processes.
+Omni is a local desktop application. Plugin requests stay on the user's device and pass through the frontend, the Tauri/Rust core, and a Python child process.
 
 ```mermaid
-flowchart TB
-    subgraph LocalDesktop["Local desktop IPC"]
-        UI["Frontend UI\nsrc/main.js"]
-        Commands["Tauri/Rust commands\nsrc-tauri/src/lib.rs"]
-        Manager["PluginManager\nsrc-tauri/src/plugin_manager.rs"]
-        Child["Python plugin child process"]
-        SDK["OmniBridge SDK\nshared/omni_sdk/bridge.py"]
-
-        UI -->|"invoke send_to_plugin(name, method, params)"| Commands
-        Commands -->|"send_to_plugin"| Manager
-        Manager -->|"spawn python entrypoint\nwith piped stdin/stdout"| Child
-        Manager -->|"JSON Lines request\n{id, type, method, params}\nthrough stdin"| Child
-        Child -->|"OmniBridge reads request"| SDK
-        SDK -->|"on_request(method, params)"| Child
-        Child -->|"JSON Lines response/error\nthrough stdout"| Manager
-        Manager -->|"parse stdout and emit\nplugin-event"| Commands
-        Commands -->|"plugin-event payload"| UI
-    end
-
-    subgraph RemoteHub["Separate remote/hosted service"]
-        App["HTTP REST app\nOmni-Hub repo"]
-        MCP["MCP server\nOmni-Hub repo"]
-        App -->|"mounts streamable HTTP /mcp"| MCP
-    end
-
-    Panel["In-app Plugin Hub panel\nsrc/main.js"]
-    Panel -.->|"local management Tauri commands"| Commands
+flowchart LR
+    User[User] --> UI[Vanilla HTML CSS JS\nsrc/ and src/default/]
+    UI -->|Tauri invoke / events| Core[Rust and Tauri\nsrc-tauri/src/]
+    Core --> Manager[PluginManager]
+    Manager -->|spawn python + stdin/stdout| Plugin[Python plugin process]
+    Plugin --> SDK[OmniBridge\nshared/omni_sdk/]
+    SDK -->|JSON Lines| Manager
+    Manager -->|plugin-event| Core
+    Core --> UI
+    Hub[In-app Plugin Hub] -->|list, import, export, collections| Core
+    Remote[Separate Omni Hub service] -. optional plugin discovery .-> User
 ```
 
-## Local desktop components
+## Frontend and themes
 
-### Frontend UI
+- [`src/index.html`](../src/index.html) loads the application shell and core overlays.
+- [`src/main.js`](../src/main.js) owns the Tauri-facing application behavior and exposes an API to themes.
+- [`src/default/`](../src/default/) contains the built-in layout, styles, and behavior. User themes can replace the interface package without replacing Rust commands.
+- [`src/theme-engine.js`](../src/theme-engine.js) validates, loads, and switches theme packages.
 
-[src/](../src/) contains the vanilla HTML, CSS, and JavaScript frontend. [src/main.js](../src/main.js) invokes Tauri commands, displays plugin state, and listens for `plugin-event` responses from the Rust core.
+The in-app Plugin Hub is local. It imports plugin folders, exports installed plugins, creates plugin templates, and manages collections. It is separate from the optional hosted Omni Hub registry.
 
-The in-app Plugin Hub panel is implemented in [src/main.js](../src/main.js). It manages locally installed plugins and uses Tauri commands for listing, importing, exporting, and creating local plugin collections; it is not the remote Hub service.
+## Rust core and plugin processes
 
-### Tauri/Rust core commands
+[`src-tauri/src/lib.rs`](../src-tauri/src/lib.rs) registers Tauri commands and forwards plugin events. [`plugin_manager.rs`](../src-tauri/src/plugin_manager.rs) recursively discovers folders containing `manifest.json`, launches each plugin as a Python process, and communicates over piped stdin/stdout. On Windows it invokes `python`; on macOS and Linux it invokes `python3`.
 
-[src-tauri/src/](../src-tauri/src/) exposes commands such as `send_to_plugin`, `start_plugin`, and `stop_plugin`. [src-tauri/src/lib.rs](../src-tauri/src/lib.rs) connects these commands to the managed `PluginManager` and emits plugin events back to the UI.
+The desktop bundles the `plugins/` and `shared/` trees as Tauri resources. At runtime the Rust core resolves them from the application's resource directory; in development it uses the repository root.
 
-### PluginManager and child processes
+## Plugin protocol
 
-[src-tauri/src/](../src-tauri/src/) contains the PluginManager implementation; see [plugin_manager.rs](../src-tauri/src/plugin_manager.rs). It discovers plugin manifests, spawns `python -u` child processes, pipes their stdin/stdout, creates request IDs, and forwards parsed `response` or `error` events with their IDs to the frontend. In [src/main.js](../src/main.js), the Script Runner correlates those IDs with its pending requests.
-
-### Python plugin and SDK
-
-[plugins/](../plugins/) contains local Python plugin entrypoints, while [shared/omni_sdk/](../shared/omni_sdk/) provides the shared Python SDK. [shared/omni_sdk/bridge.py](../shared/omni_sdk/bridge.py) reads one UTF-8 JSON object per stdin line and writes `ready`, `response`, `error`, and `log` objects as JSON Lines to stdout.
-
-## JSON Lines request/response
-
-The Rust core sends a request to the child over stdin:
+Every protocol message is one JSON object on one line. A request has this shape:
 
 ```json
-{"id":"uuid","type":"request","method":"method-name","params":{}}
+{"id":"uuid","type":"request","method":"greet","params":{"name":"Ada"}}
 ```
 
-The child returns one JSON object per stdout line. Rust's reader parses `response`, `error`, `log`, `ready`, and unknown message types, then converts them into a Tauri `plugin-event` delivered to the frontend.
+The Python bridge reads requests from stdin and writes `ready`, `response`, `error`, or `log` messages to stdout. Standard output is reserved for protocol traffic. See [Protocol](PROTOCOL.md) for the message reference and lifecycle states.
 
-## HTTP/MCP Hub service
+## Collections
 
-The separate FastAPI registry lives in the [Omni-Hub repository](https://github.com/Fall1ar/Omni-Hub) — in its [main.py](https://github.com/Fall1ar/Omni-Hub/blob/main/app/main.py) and [mcp_server.py](https://github.com/Fall1ar/Omni-Hub/blob/main/app/mcp_server.py), with REST and streamable HTTP MCP endpoints backed by its database.
+Any directory under `plugins/` that does not contain a `manifest.json` is treated as a collection. Collections can be nested. A directory with a manifest is treated as one plugin and is not scanned for child plugins.
 
-It is disconnected from the local frontend -> Tauri -> PluginManager -> Python child IPC path. The local desktop does not send plugin requests to this service, and the remote Hub does not manage local child processes.
+```text
+plugins/
+├── hello_omni/
+│   └── manifest.json
+└── utilities/
+    └── examples/
+        └── clock/
+            └── manifest.json
+```
+
+The same relative collection paths are used by the sidebar tree and Plugin Hub's import selector.
+
+## Hosted Omni Hub
+
+The optional read-only HTTP/MCP registry is maintained separately in the [Omni-Hub repository](https://github.com/Fall1ar/Omni-Hub). It does not receive local plugin requests and is not needed to run Omni Desktop.
