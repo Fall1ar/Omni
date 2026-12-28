@@ -16,6 +16,11 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "windows": {
+      "wix": {
+        "version": "0.2.1.1"
+      }
+    },
     "resources": {
       "../plugins/": "plugins/",
       "../shared/": "shared/"
