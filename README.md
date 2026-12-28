@@ -4,7 +4,7 @@
   <p><strong>A focused desktop workspace for plugins.</strong><br />Discover, organize, run, and inspect local workers from one native window.</p>
 
   <p>
-    <a href="https://github.com/Fall1ar/Omni/releases/tag/v0.2.1-beta"><img alt="Version 0.2.1 beta" src="https://img.shields.io/badge/version-0.2.1--beta-f0b35c?style=flat-square" /></a>
+    <a href="https://github.com/Fall1ar/Omni/releases/tag/v0.2.1"><img alt="Version 0.2.1" src="https://img.shields.io/badge/version-0.2.1-2ea44f?style=flat-square" /></a>
     <a href="https://github.com/Fall1ar/Omni/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Fall1ar/Omni/ci.yml?branch=main&style=flat-square&label=CI" /></a>
     <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-9296ff?style=flat-square" /></a>
     <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24c8d8?style=flat-square" />
@@ -33,7 +33,7 @@ Plugin type labels describe intended use. They do not provide separate runtime e
 
 ## Download
 
-Get the **0.2.1 beta** packages from the [GitHub release page](https://github.com/Fall1ar/Omni/releases/tag/v0.2.1-beta):
+Get the **0.2.1** packages from the [GitHub release page](https://github.com/Fall1ar/Omni/releases/tag/v0.2.1):
 
 | Platform | Package |
 | --- | --- |
@@ -41,7 +41,7 @@ Get the **0.2.1 beta** packages from the [GitHub release page](https://github.co
 | macOS Apple Silicon and Intel x64 | DMG and app bundle archive |
 | Linux x64 | Debian package, RPM, and AppImage |
 
-This is a beta release. The desktop packages are built by GitHub Actions; runtime behavior can vary with the operating system's Python installation and desktop libraries. Packages are not code-signed or notarized yet.
+The desktop packages are built by GitHub Actions. Python plugins require a compatible Python 3 installation on the host system. Plugin permissions are informational and do not provide an operating-system sandbox. Custom themes with behavior files run trusted JavaScript in the application WebView. Packages are not code-signed or notarized.
 
 ## Build from source
 

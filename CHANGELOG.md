@@ -2,7 +2,7 @@
 
 Notable user-facing changes are listed here. Version numbers follow Semantic Versioning; `-beta` marks a prerelease.
 
-## [0.2.1-beta] — 2026-12-28
+## [0.2.1] — 2026-12-28
 
 ### Added
 
@@ -12,6 +12,10 @@ Notable user-facing changes are listed here. Version numbers follow Semantic Ver
 - Settings for English, Russian, Spanish, Simplified Chinese, Japanese, and German.
 - A compact build version and release-channel indicator in the sidebar.
 - A cross-platform release workflow for Windows, Linux, and macOS bundles.
+- A restrictive WebView Content Security Policy with local-only network access.
+- Validation of plugin names and Python entrypoints before discovery and import.
+- Automatic shutdown of plugin workers after their configured idle timeout.
+- Linux AppImage compatibility with host Mesa/EGL libraries.
 
 ### Improved
 
@@ -20,12 +24,14 @@ Notable user-facing changes are listed here. Version numbers follow Semantic Ver
 - Plugin processes launch through `python` on Windows and `python3` on macOS/Linux.
 - Bundled resources now preserve `plugins/` and `shared/` directories for installed builds.
 - Updated project documentation, contributor instructions, and release notes.
+- Added process lifecycle, malformed stdout, and idle timeout coverage.
 
-### Beta notes
+### Notes
 
 - Desktop bundles are not code-signed or notarized.
 - Python plugins require a compatible Python 3 installation on the host system.
 - Plugin manifest permissions are informational; they are not enforced as an operating-system sandbox.
+- Custom theme behavior files run as trusted JavaScript inside the application WebView.
 
 ## [0.1.2] — 2026-12-26
 

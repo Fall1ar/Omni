@@ -1,6 +1,6 @@
 [package]
 name = "omni"
-version = "0.2.1-beta"
+version = "0.2.1"
 description = "A local desktop plugin manager"
 authors = ["Fall1ar"]
 edition = "2021"

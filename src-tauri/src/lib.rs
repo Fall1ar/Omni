@@ -192,6 +192,11 @@ pub fn run() {
                         );
                     }
 
+                    if event.event_type == "idle_timeout" {
+                        let mut mgr = manager_for_events.lock().await;
+                        let _ = mgr.kill(&event.plugin).await;
+                    }
+
                     // Обновляем состояние при "state_changed" → "dead"
                     if event.event_type == "state_changed" {
                         let mut mgr = manager_for_events.lock().await;

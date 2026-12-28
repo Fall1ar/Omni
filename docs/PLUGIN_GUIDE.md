@@ -101,6 +101,7 @@ The request travels over the JSON Lines protocol described in [Protocol](PROTOCO
 ## Troubleshooting
 
 - **The plugin is missing:** make sure the selected source folder contains `manifest.json` directly and the plugin `name` is unique.
+- **The manifest is rejected:** use a safe single-segment `name` that matches the installed folder, and an existing relative `.py` `entrypoint` inside the plugin folder.
 - **The process does not start:** check `python --version` on Windows or `python3 --version` on macOS/Linux. Omni does not install Python for plugins.
 - **`No module named omni_sdk`:** start the plugin through Omni so the core can set `PYTHONPATH` to the bundled SDK directory.
 - **The request fails:** check that `ui_schema.methods` contains `greet` and that the plugin handles the same method name.
