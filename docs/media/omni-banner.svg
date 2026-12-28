@@ -16,7 +16,7 @@
   <path d="M60 328H1380" stroke="#2b2c34"/>
   <text x="88" y="151" fill="#f0f0f4" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="78" font-weight="700" letter-spacing="-4">Omni</text>
   <rect x="90" y="180" width="48" height="4" rx="2" fill="#858aff"/>
-  <text x="88" y="231" fill="#c9cad2" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="24" font-weight="500">A focused workspace for local Python plugins.</text>
+  <text x="88" y="231" fill="#c9cad2" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="24" font-weight="500">A focused workspace for local plugins.</text>
   <text x="88" y="273" fill="#888a96" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="17">Tauri 2 · Rust · Python · MIT</text>
   <rect x="88" y="345" width="130" height="34" rx="17" fill="#282a36" stroke="#3e4050"/>
   <circle cx="108" cy="362" r="4" fill="#e9b765"/>
