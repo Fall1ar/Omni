@@ -27,7 +27,7 @@ The in-app Plugin Hub is local. It imports plugin folders, exports installed plu
 
 ## Rust core and plugin processes
 
-[`src-tauri/src/lib.rs`](../src-tauri/src/lib.rs) registers Tauri commands and forwards plugin events. [`plugin_manager.rs`](../src-tauri/src/plugin_manager.rs) recursively discovers folders containing `manifest.json`, launches each plugin as a Python process, and communicates over piped stdin/stdout. On Windows it invokes `python`; on macOS and Linux it invokes `python3`.
+[`src-tauri/src/lib.rs`](../src-tauri/src/lib.rs) registers Tauri commands and forwards plugin events. [`plugin_manager.rs`](../src-tauri/src/plugin_manager.rs) recursively discovers folders containing `manifest.json`, validates plugin identifiers and entrypoints, launches each plugin as a Python process, and communicates over piped stdin/stdout. On Windows it invokes `python`; on macOS and Linux it invokes `python3`. Workers stop after the manifest's idle timeout unless it is set to `0`.
 
 The desktop bundles the `plugins/` and `shared/` trees as Tauri resources. At runtime the Rust core resolves them from the application's resource directory; in development it uses the repository root.
 

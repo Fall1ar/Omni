@@ -39,16 +39,16 @@ All types are started and stopped explicitly from Omni. The manifest `auto_start
 
 | Field | Required | Meaning |
 | --- | --- | --- |
-| `name` | Yes | Stable plugin identifier. It must be unique among discovered plugins. |
+| `name` | Yes | Stable, unique identifier made from letters, numbers, `.`, `-`, or `_`; it must match the installed folder name. |
 | `version` | Yes | Plugin's own version string. This is separate from Omni's app version. |
-| `entrypoint` | Yes | Python file, relative to the plugin folder, that Omni launches. |
+| `entrypoint` | Yes | Existing `.py` file relative to the plugin folder. Absolute paths, parent traversal, and symlinks that resolve outside the folder are rejected. |
 | `display_name` | No | Human-readable name; defaults to `name`. |
 | `description` | No | Short summary shown by Plugin Hub. |
 | `type` | No | Classification shown in the UI; defaults to `service`. |
 | `python` | No | Informational interpreter requirement. Omni launches `python` on Windows and `python3` on macOS/Linux; it does not resolve version ranges. |
 | `permissions` | No | Declared capabilities shown during import. These are not enforced by an OS sandbox. |
 | `auto_start` | No | Reserved metadata. Automatic startup is not implemented. |
-| `idle_timeout_sec` | No | Manifest metadata; the current process manager does not use it to stop idle plugins. |
+| `idle_timeout_sec` | No | Seconds without IPC activity before Omni stops the worker. Defaults to `300`; `0` disables the timeout. |
 | `ui_schema` | No | Optional service form definition. See below. |
 
 ## Service form schema

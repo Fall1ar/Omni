@@ -6,11 +6,12 @@
 use crate::ipc::{IpcIncoming, IpcRequest, ParsedMessage};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, Command};
-use tokio::sync::{mpsc, Mutex};
+use tokio::sync::{mpsc, watch, Mutex};
+use tokio::time::{Duration, Instant};
 
 // ── Manifest — контракт плагина ───────────────────────────────────────────────
 
@@ -56,7 +57,11 @@ fn collection_relative_path(name: &str) -> Result<PathBuf, String> {
     }
     let mut relative = PathBuf::new();
     for segment in name.split(['/', '\\']) {
-        if segment.is_empty() || segment == "." || segment == ".." || segment.chars().any(char::is_control) {
+        if segment.is_empty()
+            || segment == "."
+            || segment == ".."
+            || segment.chars().any(char::is_control)
+        {
             return Err("Invalid collection path".to_string());
         }
         relative.push(segment);
@@ -64,14 +69,93 @@ fn collection_relative_path(name: &str) -> Result<PathBuf, String> {
     Ok(relative)
 }
 
-fn read_plugin_manifest(source: String) -> Result<(PathBuf, PluginManifest), String> {
-    let source = PathBuf::from(source).canonicalize().map_err(|e| e.to_string())?;
+fn validate_plugin_name(name: &str) -> Result<(), String> {
+    if name.is_empty()
+        || name.starts_with('.')
+        || !name.chars().all(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.')
+        })
+    {
+        return Err(
+            "Invalid plugin name: use letters, numbers, '.', '-' or '_' and do not start with '.'"
+                .to_string(),
+        );
+    }
+    Ok(())
+}
+
+fn plugin_entrypoint_relative_path(entrypoint: &str) -> Result<PathBuf, String> {
+    let segments = entrypoint.split(['/', '\\']).collect::<Vec<_>>();
+    if entrypoint.is_empty()
+        || entrypoint.contains(':')
+        || segments.iter().any(|segment| {
+            segment.is_empty()
+                || *segment == "."
+                || *segment == ".."
+                || segment.chars().any(char::is_control)
+        })
+    {
+        return Err(
+            "Invalid plugin entrypoint: path must stay inside the plugin folder".to_string(),
+        );
+    }
+
+    let relative = segments.iter().collect::<PathBuf>();
+    if !relative
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("py"))
+    {
+        return Err("Invalid plugin entrypoint: expected a Python file ending in .py".to_string());
+    }
+    Ok(relative)
+}
+
+fn resolve_plugin_entrypoint(plugin_dir: &Path, entrypoint: &str) -> Result<PathBuf, String> {
+    let relative = plugin_entrypoint_relative_path(entrypoint)?;
+    let canonical_plugin_dir = plugin_dir
+        .canonicalize()
+        .map_err(|error| error.to_string())?;
+    let candidate = canonical_plugin_dir.join(relative);
+    let canonical_entrypoint = candidate
+        .canonicalize()
+        .map_err(|_| format!("Entrypoint not found: {}", candidate.display()))?;
+
+    if !canonical_entrypoint.starts_with(&canonical_plugin_dir) {
+        return Err(
+            "Invalid plugin entrypoint: resolved file is outside the plugin folder".to_string(),
+        );
+    }
+    if !canonical_entrypoint.is_file() {
+        return Err(format!(
+            "Entrypoint is not a file: {}",
+            canonical_entrypoint.display()
+        ));
+    }
+
+    Ok(canonical_entrypoint)
+}
+
+fn read_plugin_manifest(
+    source: &Path,
+    require_folder_name: bool,
+) -> Result<(PathBuf, PluginManifest), String> {
+    let source = source.canonicalize().map_err(|e| e.to_string())?;
     let manifest_path = source.join("manifest.json");
     if !source.is_dir() || !manifest_path.is_file() {
         return Err("Source must be a plugin folder with manifest.json".to_string());
     }
     let content = std::fs::read_to_string(&manifest_path).map_err(|e| e.to_string())?;
-    let manifest = serde_json::from_str(&content).map_err(|e| e.to_string())?;
+    let manifest: PluginManifest = serde_json::from_str(&content).map_err(|e| e.to_string())?;
+    validate_plugin_name(&manifest.name)?;
+    resolve_plugin_entrypoint(&source, &manifest.entrypoint)?;
+    if require_folder_name
+        && source.file_name().and_then(|name| name.to_str()) != Some(manifest.name.as_str())
+    {
+        return Err(format!(
+            "Invalid plugin manifest: name '{}' must match folder name",
+            manifest.name
+        ));
+    }
     Ok((source, manifest))
 }
 
@@ -81,8 +165,11 @@ fn copy_dir(source: &PathBuf, destination: &PathBuf) -> Result<(), String> {
         let entry = entry.map_err(|e| e.to_string())?;
         let from = entry.path();
         let to = destination.join(entry.file_name());
-        if from.is_dir() { copy_dir(&from, &to)?; }
-        else { std::fs::copy(&from, &to).map_err(|e| e.to_string())?; }
+        if from.is_dir() {
+            copy_dir(&from, &to)?;
+        } else {
+            std::fs::copy(&from, &to).map_err(|e| e.to_string())?;
+        }
     }
     Ok(())
 }
@@ -123,10 +210,12 @@ pub struct PluginInfo {
 struct PluginHandle {
     child: Child,
     stdin_tx: mpsc::Sender<String>,
+    activity_tx: watch::Sender<Instant>,
     /// Задачи чтения stdout/stderr (для отмены при kill).
     /// Тип — JoinHandle runtime Tauri (не tokio::task::JoinHandle).
     _reader_handle: tauri::async_runtime::JoinHandle<()>,
     _stderr_handle: tauri::async_runtime::JoinHandle<()>,
+    _idle_handle: tauri::async_runtime::JoinHandle<()>,
 }
 
 // ── PluginManager ─────────────────────────────────────────────────────────────
@@ -182,19 +271,21 @@ impl PluginManager {
 
         let mut pending = vec![self.plugins_dir.clone()];
         while let Some(directory) = pending.pop() {
-            let entries = std::fs::read_dir(&directory)
-                .map_err(|e| format!("Cannot read plugins directory {}: {e}", directory.display()))?;
+            let entries = std::fs::read_dir(&directory).map_err(|e| {
+                format!("Cannot read plugins directory {}: {e}", directory.display())
+            })?;
             for entry in entries {
                 let entry = entry.map_err(|e| e.to_string())?;
                 let path = entry.path();
-                if !path.is_dir() { continue; }
+                if !path.is_dir() {
+                    continue;
+                }
 
                 let manifest_path = path.join("manifest.json");
                 if manifest_path.is_file() {
-                    let content = std::fs::read_to_string(&manifest_path)
-                        .map_err(|e| format!("Cannot read {}: {e}", manifest_path.display()))?;
-                    let manifest: PluginManifest = serde_json::from_str(&content)
-                        .map_err(|e| format!("Invalid manifest {}: {e}", manifest_path.display()))?;
+                    let (_, manifest) = read_plugin_manifest(&path, true).map_err(|error| {
+                        format!("Invalid manifest {}: {error}", manifest_path.display())
+                    })?;
                     let name = manifest.name.clone();
                     if self.manifests.contains_key(&name) {
                         return Err(format!("Duplicate plugin name '{name}'"));
@@ -224,7 +315,12 @@ impl PluginManager {
                     .get(name)
                     .cloned()
                     .unwrap_or(PluginState::Discovered);
-                let path = self.plugin_paths.get(name).unwrap_or(&self.plugins_dir).display().to_string();
+                let path = self
+                    .plugin_paths
+                    .get(name)
+                    .unwrap_or(&self.plugins_dir)
+                    .display()
+                    .to_string();
                 let pid = self.handles.get(name).and_then(|handle| handle.child.id());
                 let display_name = if manifest.display_name.is_empty() {
                     name.clone()
@@ -268,18 +364,12 @@ impl PluginManager {
             .ok_or_else(|| format!("Plugin '{name}' not found"))?
             .clone();
 
-        let plugin_dir = self.plugin_paths
+        let plugin_dir = self
+            .plugin_paths
             .get(name)
             .cloned()
             .ok_or_else(|| format!("Plugin '{name}' path not found"))?;
-        let entrypoint = plugin_dir.join(&manifest.entrypoint);
-
-        if !entrypoint.exists() {
-            return Err(format!(
-                "Entrypoint not found: {}",
-                entrypoint.display()
-            ));
-        }
+        let entrypoint = resolve_plugin_entrypoint(&plugin_dir, &manifest.entrypoint)?;
 
         // Запускаем Python-процесс (-u + UTF-8 env — критично для IPC на Windows)
         #[cfg(windows)]
@@ -307,25 +397,17 @@ impl PluginManager {
             .map_err(|e| format!("Failed to spawn plugin '{name}': {e}"))?;
 
         // Забираем stdin для записи
-        let child_stdin = child
-            .stdin
-            .take()
-            .ok_or("Failed to capture stdin")?;
+        let child_stdin = child.stdin.take().ok_or("Failed to capture stdin")?;
 
         // Забираем stdout для чтения
-        let child_stdout = child
-            .stdout
-            .take()
-            .ok_or("Failed to capture stdout")?;
+        let child_stdout = child.stdout.take().ok_or("Failed to capture stdout")?;
 
         // stderr тоже читаем — иначе pipe может забиться, плюс видны ошибки плагина
-        let child_stderr = child
-            .stderr
-            .take()
-            .ok_or("Failed to capture stderr")?;
+        let child_stderr = child.stderr.take().ok_or("Failed to capture stderr")?;
 
         // Канал для передачи строк в stdin writer task
         let (stdin_tx, mut stdin_rx) = mpsc::channel::<String>(64);
+        let (activity_tx, mut activity_rx) = watch::channel(Instant::now());
 
         // Задача записи в stdin
         let mut writer = child_stdin;
@@ -386,6 +468,7 @@ impl PluginManager {
         // Задача чтения stdout — парсим JSON-lines
         let event_tx = self.event_tx.clone();
         let plugin_name = name.to_string();
+        let reader_activity_tx = activity_tx.clone();
         let reader_handle = tauri::async_runtime::spawn(async move {
             let reader = BufReader::new(child_stdout);
             let mut lines = reader.lines();
@@ -396,6 +479,7 @@ impl PluginManager {
                         if line.is_empty() {
                             continue;
                         }
+                        reader_activity_tx.send_replace(Instant::now());
 
                         match serde_json::from_str::<IpcIncoming>(&line) {
                             Ok(incoming) => {
@@ -481,13 +565,47 @@ impl PluginManager {
                 .await;
         });
 
+        let idle_timeout = Duration::from_secs(manifest.idle_timeout_sec);
+        let idle_event_tx = self.event_tx.clone();
+        let idle_plugin_name = name.to_string();
+        let idle_handle = tauri::async_runtime::spawn(async move {
+            if idle_timeout.is_zero() {
+                return;
+            }
+
+            loop {
+                let deadline = *activity_rx.borrow_and_update() + idle_timeout;
+                tokio::select! {
+                    _ = tokio::time::sleep_until(deadline) => {
+                        if Instant::now().duration_since(*activity_rx.borrow()) >= idle_timeout {
+                            let _ = idle_event_tx.send(PluginEvent {
+                                plugin: idle_plugin_name,
+                                event_type: "idle_timeout".to_string(),
+                                data: Some(serde_json::json!({
+                                    "idle_timeout_sec": idle_timeout.as_secs(),
+                                })),
+                            }).await;
+                            break;
+                        }
+                    }
+                    changed = activity_rx.changed() => {
+                        if changed.is_err() {
+                            break;
+                        }
+                    }
+                }
+            }
+        });
+
         self.handles.insert(
             name.to_string(),
             PluginHandle {
                 child,
                 stdin_tx,
+                activity_tx,
                 _reader_handle: reader_handle,
                 _stderr_handle: stderr_handle,
+                _idle_handle: idle_handle,
             },
         );
         self.states.insert(name.to_string(), PluginState::Spawned);
@@ -497,7 +615,12 @@ impl PluginManager {
 
     // ── send: отправляет IPC-запрос в stdin плагина ───────────────────────
 
-    pub async fn send(&self, name: &str, method: &str, params: serde_json::Value) -> Result<String, String> {
+    pub async fn send(
+        &self,
+        name: &str,
+        method: &str,
+        params: serde_json::Value,
+    ) -> Result<String, String> {
         let handle = self
             .handles
             .get(name)
@@ -505,14 +628,15 @@ impl PluginManager {
 
         let request = IpcRequest::new(method, params);
         let request_id = request.id.clone();
-        let json = serde_json::to_string(&request)
-            .map_err(|e| format!("Serialization error: {e}"))?;
+        let json =
+            serde_json::to_string(&request).map_err(|e| format!("Serialization error: {e}"))?;
 
         handle
             .stdin_tx
             .send(json)
             .await
             .map_err(|e| format!("Failed to send to plugin '{name}': {e}"))?;
+        handle.activity_tx.send_replace(Instant::now());
 
         Ok(request_id)
     }
@@ -528,11 +652,8 @@ impl PluginManager {
             }
 
             // Даём процессу до 2 секунд на самостоятельный выход.
-            let graceful = tokio::time::timeout(
-                std::time::Duration::from_secs(2),
-                handle.child.wait(),
-            )
-            .await;
+            let graceful =
+                tokio::time::timeout(std::time::Duration::from_secs(2), handle.child.wait()).await;
 
             if graceful.is_err() {
                 // Не завершился сам — убиваем.
@@ -542,6 +663,7 @@ impl PluginManager {
             let _ = handle.child.wait().await;
             handle._reader_handle.abort();
             handle._stderr_handle.abort();
+            handle._idle_handle.abort();
             self.states.insert(name.to_string(), PluginState::Dead);
             Ok(())
         } else {
@@ -556,9 +678,15 @@ impl PluginManager {
             for entry in std::fs::read_dir(&directory).map_err(|e| e.to_string())? {
                 let entry = entry.map_err(|e| e.to_string())?;
                 let path = entry.path();
-                if !path.is_dir() || path.join("manifest.json").is_file() { continue; }
+                if !path.is_dir() || path.join("manifest.json").is_file() {
+                    continue;
+                }
                 let segment = entry.file_name().to_string_lossy().to_string();
-                let relative = if parent.is_empty() { segment } else { format!("{parent}/{segment}") };
+                let relative = if parent.is_empty() {
+                    segment
+                } else {
+                    format!("{parent}/{segment}")
+                };
                 names.push(relative.clone());
                 pending.push((path, relative));
             }
@@ -573,28 +701,37 @@ impl PluginManager {
     }
 
     pub fn preview_plugin_manifest(&self, source: &str) -> Result<PluginManifest, String> {
-        let (_, manifest) = read_plugin_manifest(source.to_string())?;
+        let (_, manifest) = read_plugin_manifest(Path::new(source), false)?;
         Ok(manifest)
     }
 
     pub fn import_plugin(&self, source: String, collection: Option<String>) -> Result<(), String> {
-        let (source, manifest) = read_plugin_manifest(source)?;
+        let (source, manifest) = read_plugin_manifest(Path::new(&source), false)?;
         let base = match collection {
             Some(name) => self.plugins_dir.join(collection_relative_path(&name)?),
             None => self.plugins_dir.clone(),
         };
         std::fs::create_dir_all(&base).map_err(|e| e.to_string())?;
         let destination = base.join(&manifest.name);
-        if destination.exists() { return Err(format!("Plugin '{}' already exists", manifest.name)); }
+        if destination.exists() {
+            return Err(format!("Plugin '{}' already exists", manifest.name));
+        }
         copy_dir(&source, &destination)
     }
 
     pub fn export_plugin(&self, name: &str, destination: String) -> Result<(), String> {
-        let source = self.plugin_paths.get(name).ok_or_else(|| format!("Plugin '{name}' not found"))?;
+        let source = self
+            .plugin_paths
+            .get(name)
+            .ok_or_else(|| format!("Plugin '{name}' not found"))?;
         let destination = PathBuf::from(destination);
-        if !destination.is_dir() { return Err("Export destination must be an existing folder".to_string()); }
+        if !destination.is_dir() {
+            return Err("Export destination must be an existing folder".to_string());
+        }
         let target = destination.join(name);
-        if target.exists() { return Err("A folder with this plugin name already exists at destination".to_string()); }
+        if target.exists() {
+            return Err("A folder with this plugin name already exists at destination".to_string());
+        }
         copy_dir(source, &target)
     }
 
@@ -619,6 +756,7 @@ mod tests {
     fn write_manifest(source: &PathBuf, name: &str, content: &str) {
         std::fs::create_dir_all(source).expect("create plugin source");
         std::fs::write(source.join("manifest.json"), content).expect("write plugin manifest");
+        std::fs::write(source.join("main.py"), "pass\n").expect("write plugin entrypoint");
         assert!(source.join("manifest.json").is_file(), "{name} manifest");
     }
 
@@ -663,14 +801,9 @@ mod tests {
         std::fs::write(&source_file, "not a plugin folder").expect("create source file");
         let manager = test_manager(&root);
         for source in [&missing_manifest, &invalid_manifest, &source_file] {
-            assert!(
-                manager
-                    .import_plugin(
-                        source.to_str().expect("UTF-8 path").to_string(),
-                        None,
-                    )
-                    .is_err()
-            );
+            assert!(manager
+                .import_plugin(source.to_str().expect("UTF-8 path").to_string(), None,)
+                .is_err());
         }
         assert!(!root.join("plugins").exists());
         let _ = std::fs::remove_dir_all(&root);
@@ -686,6 +819,7 @@ mod tests {
             r#"{"name":"sample_plugin","version":"1.2.3","entrypoint":"main.py"}"#,
         )
         .expect("write plugin manifest");
+        std::fs::write(plugin_dir.join("main.py"), "pass\n").expect("write plugin entrypoint");
 
         let (tx, _rx) = mpsc::channel(8);
         let mut manager = PluginManager::new(base_dir.clone(), base_dir.clone(), tx);
@@ -722,6 +856,9 @@ mod tests {
             r#"{"name":"without_perms","version":"0.1.0","entrypoint":"main.py"}"#,
         )
         .expect("write manifest without permissions");
+        std::fs::write(with_perms.join("main.py"), "pass\n").expect("write with_perms entrypoint");
+        std::fs::write(without_perms.join("main.py"), "pass\n")
+            .expect("write without_perms entrypoint");
 
         let (tx, _rx) = mpsc::channel(8);
         let mut mgr = PluginManager::new(base_dir.clone(), base_dir.clone(), tx);
@@ -769,7 +906,10 @@ mod tests {
         );
 
         let discovered = manager.discover().expect("recursively discover plugins");
-        let names = discovered.iter().map(|plugin| plugin.name.as_str()).collect::<Vec<_>>();
+        let names = discovered
+            .iter()
+            .map(|plugin| plugin.name.as_str())
+            .collect::<Vec<_>>();
         assert!(names.contains(&"root_plugin"));
         assert!(names.contains(&"nested_plugin"));
         assert_eq!(
@@ -788,5 +928,235 @@ mod tests {
             collection_relative_path("tools/examples").expect("safe nested path"),
             PathBuf::from("tools").join("examples")
         );
+    }
+
+    #[test]
+    fn manifest_name_and_entrypoint_reject_unsafe_paths() {
+        assert!(validate_plugin_name("../outside").is_err());
+        assert!(validate_plugin_name("folder/plugin").is_err());
+        assert!(validate_plugin_name("C:outside").is_err());
+        assert!(validate_plugin_name("safe_plugin-1.0").is_ok());
+
+        for path in [
+            "../outside.py",
+            "/tmp/outside.py",
+            "C:\\outside.py",
+            "src/../../outside.py",
+        ] {
+            assert!(
+                plugin_entrypoint_relative_path(path).is_err(),
+                "accepted {path}"
+            );
+        }
+        assert_eq!(
+            plugin_entrypoint_relative_path("src/main.py").expect("safe relative entrypoint"),
+            PathBuf::from("src").join("main.py")
+        );
+        assert!(plugin_entrypoint_relative_path("main.sh").is_err());
+    }
+
+    #[test]
+    fn importing_unsafe_plugin_name_cannot_escape_plugins_directory() {
+        let root = std::env::temp_dir().join(format!("omni_import_path_{}", uuid::Uuid::new_v4()));
+        let source = root.join("source");
+        write_manifest(
+            &source,
+            "unsafe",
+            r#"{"name":"../outside","version":"0.1.0","entrypoint":"main.py"}"#,
+        );
+        let (tx, _rx) = mpsc::channel(8);
+        let manager = PluginManager::new(root.join("plugins"), root.join("shared"), tx);
+
+        assert!(manager
+            .import_plugin(source.to_string_lossy().to_string(), None)
+            .unwrap_err()
+            .contains("Invalid plugin name"));
+        assert!(!root.join("outside").exists());
+        assert!(!root.join("plugins").exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn discovery_rejects_unsafe_or_missing_entrypoints_early() {
+        let root =
+            std::env::temp_dir().join(format!("omni_discover_path_{}", uuid::Uuid::new_v4()));
+        let plugin_dir = root.join("plugins").join("unsafe_plugin");
+        write_manifest(
+            &plugin_dir,
+            "unsafe_plugin",
+            r#"{"name":"unsafe_plugin","version":"0.1.0","entrypoint":"../outside.py"}"#,
+        );
+        let (tx, _rx) = mpsc::channel(8);
+        let mut manager = PluginManager::new(root.join("plugins"), root.join("shared"), tx);
+
+        assert!(manager
+            .discover()
+            .unwrap_err()
+            .contains("Invalid plugin entrypoint"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn entrypoint_symlink_cannot_escape_plugin_folder() {
+        let root = std::env::temp_dir().join(format!("omni_symlink_path_{}", uuid::Uuid::new_v4()));
+        let plugin_dir = root.join("plugin");
+        std::fs::create_dir_all(&plugin_dir).expect("create plugin directory");
+        let outside = root.join("outside.py");
+        std::fs::write(&outside, "pass\n").expect("write outside entrypoint");
+        std::os::unix::fs::symlink(&outside, plugin_dir.join("main.py"))
+            .expect("create entrypoint symlink");
+
+        assert!(resolve_plugin_entrypoint(&plugin_dir, "main.py")
+            .unwrap_err()
+            .contains("outside the plugin folder"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    fn python_command() -> &'static str {
+        if cfg!(windows) {
+            "python"
+        } else {
+            "python3"
+        }
+    }
+
+    fn write_runtime_plugin(root: &Path, name: &str, idle_timeout_sec: u64, source: &str) {
+        let plugin_dir = root.join("plugins").join(name);
+        std::fs::create_dir_all(&plugin_dir).expect("create runtime plugin directory");
+        std::fs::write(
+            plugin_dir.join("manifest.json"),
+            format!(
+                r#"{{"name":"{name}","version":"0.1.0","entrypoint":"main.py","idle_timeout_sec":{idle_timeout_sec}}}"#
+            ),
+        )
+        .expect("write runtime plugin manifest");
+        std::fs::write(plugin_dir.join("main.py"), source)
+            .expect("write runtime plugin entrypoint");
+    }
+
+    async fn next_plugin_event(
+        events: &mut mpsc::Receiver<PluginEvent>,
+        predicate: impl Fn(&PluginEvent) -> bool,
+    ) -> PluginEvent {
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                let event = events.recv().await.expect("plugin event channel closed");
+                if predicate(&event) {
+                    return event;
+                }
+            }
+        })
+        .await
+        .expect("timed out waiting for plugin event")
+    }
+
+    #[tokio::test]
+    async fn plugin_process_lifecycle_sends_requests_and_reports_malformed_stdout() {
+        if std::process::Command::new(python_command())
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            eprintln!("Skipping process lifecycle test: Python is not installed");
+            return;
+        }
+
+        let root = std::env::temp_dir().join(format!("omni_lifecycle_{}", uuid::Uuid::new_v4()));
+        write_runtime_plugin(
+            &root,
+            "echo_plugin",
+            60,
+            "import json, sys\nprint('plain stdout warning', flush=True)\nprint(json.dumps({'type': 'ready'}), flush=True)\nfor line in sys.stdin:\n request = json.loads(line)\n print(json.dumps({'type': 'response', 'id': request['id'], 'result': {'method': request['method'], 'params': request['params']}}), flush=True)\n",
+        );
+        let (event_tx, mut event_rx) = mpsc::channel(32);
+        let mut manager = PluginManager::new(root.join("plugins"), root.join("shared"), event_tx);
+        manager.discover().expect("discover runtime plugin");
+
+        assert!(manager
+            .send("echo_plugin", "echo", serde_json::json!({}))
+            .await
+            .is_err());
+        assert!(manager.kill("echo_plugin").await.is_err());
+        manager
+            .spawn("echo_plugin")
+            .await
+            .expect("spawn runtime plugin");
+
+        let malformed = next_plugin_event(&mut event_rx, |event| {
+            event.event_type == "log"
+                && event
+                    .data
+                    .as_ref()
+                    .and_then(|data| data.get("text"))
+                    .is_some_and(|text| {
+                        text.as_str()
+                            .is_some_and(|text| text.contains("Unparseable output"))
+                    })
+        })
+        .await;
+        assert_eq!(malformed.plugin, "echo_plugin");
+        let ready = next_plugin_event(&mut event_rx, |event| event.event_type == "ready").await;
+        assert_eq!(ready.plugin, "echo_plugin");
+        manager.set_state("echo_plugin", PluginState::Ready);
+        assert_eq!(manager.list()[0].state, PluginState::Ready);
+
+        let request_id = manager
+            .send("echo_plugin", "echo", serde_json::json!({"value": 7}))
+            .await
+            .expect("send IPC request");
+        let response = next_plugin_event(&mut event_rx, |event| {
+            event.event_type == "response"
+                && event.data.as_ref().and_then(|data| data.get("id"))
+                    == Some(&serde_json::Value::String(request_id.clone()))
+        })
+        .await;
+        assert_eq!(response.data.unwrap()["result"]["params"]["value"], 7);
+
+        manager
+            .kill("echo_plugin")
+            .await
+            .expect("kill runtime plugin");
+        assert_eq!(manager.list()[0].state, PluginState::Dead);
+        assert!(manager
+            .send("echo_plugin", "echo", serde_json::json!({}))
+            .await
+            .is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[tokio::test]
+    async fn idle_timeout_emits_event_and_manager_can_stop_plugin() {
+        if std::process::Command::new(python_command())
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            eprintln!("Skipping idle timeout test: Python is not installed");
+            return;
+        }
+
+        let root = std::env::temp_dir().join(format!("omni_idle_{}", uuid::Uuid::new_v4()));
+        write_runtime_plugin(
+            &root,
+            "idle_plugin",
+            1,
+            "import json, sys\nprint(json.dumps({'type': 'ready'}), flush=True)\nfor line in sys.stdin:\n pass\n",
+        );
+        let (event_tx, mut event_rx) = mpsc::channel(16);
+        let mut manager = PluginManager::new(root.join("plugins"), root.join("shared"), event_tx);
+        manager.discover().expect("discover idle plugin");
+        manager
+            .spawn("idle_plugin")
+            .await
+            .expect("spawn idle plugin");
+        let _ = next_plugin_event(&mut event_rx, |event| event.event_type == "ready").await;
+
+        let idle_event =
+            next_plugin_event(&mut event_rx, |event| event.event_type == "idle_timeout").await;
+        assert_eq!(idle_event.plugin, "idle_plugin");
+        manager.kill("idle_plugin").await.expect("stop idle plugin");
+        assert_eq!(manager.list()[0].state, PluginState::Dead);
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

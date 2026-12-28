@@ -30,7 +30,7 @@ export default function register(api) {
   Object.entries(EXTRA_COPY).forEach(([code, entries]) => Object.assign(COPY[code], entries));
   const localeKey = "omni.ui.locale";
   const supportedLocales = ["en", "ru", "es", "zh", "ja", "de"];
-  const appVersion = "0.2.1-beta";
+  const appVersion = "0.2.1";
   const isBetaBuild = /-(?:alpha|beta|rc)/i.test(appVersion);
   let locale = "en";
   try {

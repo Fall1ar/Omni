@@ -4,7 +4,7 @@
   <p><strong>Настольное приложение для плагинов.</strong><br />Находите, упорядочивайте и запускайте плагины в одном окне.</p>
 
   <p>
-    <a href="https://github.com/Fall1ar/Omni/releases/tag/v0.2.1-beta"><img alt="Версия 0.2.1 beta" src="https://img.shields.io/badge/version-0.2.1--beta-f0b35c?style=flat-square" /></a>
+    <a href="https://github.com/Fall1ar/Omni/releases/tag/v0.2.1"><img alt="Версия 0.2.1" src="https://img.shields.io/badge/version-0.2.1-2ea44f?style=flat-square" /></a>
     <a href="https://github.com/Fall1ar/Omni/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Fall1ar/Omni/ci.yml?branch=main&style=flat-square&label=CI" /></a>
     <a href="LICENSE"><img alt="Лицензия MIT" src="https://img.shields.io/badge/license-MIT-9296ff?style=flat-square" /></a>
     <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24c8d8?style=flat-square" />
@@ -33,7 +33,7 @@ Omni — локальный менеджер плагинов для насто�
 
 ## Скачать
 
-Пакеты **0.2.1 beta** будут доступны на [странице релиза GitHub](https://github.com/Fall1ar/Omni/releases/tag/v0.2.1-beta):
+Пакеты **0.2.1** доступны на [странице релиза GitHub](https://github.com/Fall1ar/Omni/releases/tag/v0.2.1):
 
 | Платформа | Пакет |
 | --- | --- |

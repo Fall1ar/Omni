@@ -15,9 +15,11 @@ Omni is a desktop application that discovers Python plugins under `plugins/`, st
 
 Imported themes include JavaScript that runs inside the desktop application's webview. Import only theme packages from sources you trust. Theme validation checks the package structure; it does not certify that the code is safe.
 
+The WebView Content Security Policy limits network connections to Tauri IPC and local assets. Theme behavior is loaded from a `blob:` module so custom themes can register UI behavior; this keeps theme code within the trusted-code model described above and does not sandbox it.
+
 ## Releases and build provenance
 
-Release installers are built by GitHub Actions from tagged source. The beta packages are not code-signed or notarized. Verify that downloads come from the official [Omni GitHub releases](https://github.com/Fall1ar/Omni/releases) page.
+Release installers are built by GitHub Actions from tagged source. The packages are not code-signed or notarized. Verify that downloads come from the official [Omni GitHub releases](https://github.com/Fall1ar/Omni/releases) page.
 
 ## Reporting a vulnerability
 

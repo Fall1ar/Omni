@@ -1,6 +1,6 @@
 # Roadmap
 
-Omni Desktop is preparing its **0.2.1 beta**. The immediate goal is to validate the release packages and learn from real use across Windows, macOS, and Linux. This page describes direction, not delivery dates.
+Omni Desktop **0.2.1** is released. This page describes the project's direction, not delivery dates.
 
 ## Release focus
 
